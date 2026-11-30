@@ -22,7 +22,7 @@ script = ExtResource("2_ode1m")
 info_txt_box = NodePath("../Camera2D/Label")
 base_texture = ExtResource("1_tdxav")
 test_car_tscn = ExtResource("3_tbxcq")
-N_test_cars = 100
+N_test_cars = 50
 N_maps = 10
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1560343801]
