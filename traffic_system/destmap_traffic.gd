@@ -4,48 +4,44 @@ extends Sprite2D
 @export var test_car_tscn : Resource
 @export var N_test_cars : int
 @export var followed_car : int = -1
-var viewed_map : int = 0
 
 var x_size = 0
 var y_size = 0
 
 # Contains distances to destinations Array(Array(float))
-var destination_maps : Array = []
 @export var N_maps : int
+var destination_maps : Array = []
+var viewed_map : int = 0
+
 # Contains lane directions Array(Vector2)
-var direction_map = []
+var direction_map : Array = [] 
+
+# Contains information on whether a square is occupied or not Array(int)
+var occupancy_map : Array = []
 
 func get_dst(x: int, y: int, destmap_ID : int) -> float:
-	var idx = (y * x_size) + x
-	return destination_maps[destmap_ID][idx]
+	return destination_maps[destmap_ID][x][y]
 
 func get_dst_v(v : Vector2i, destmap_ID : int) -> float:
-	var idx = (v.y * x_size) + v.x
-	return destination_maps[destmap_ID][idx]
+	return destination_maps[destmap_ID][v.x][v.y]
 
 func set_dst(x: int, y: int, val: float, destmap_ID : int):
-	var idx = (y * x_size) + x
-	destination_maps[destmap_ID][idx] = val
+	destination_maps[destmap_ID][x][y] = val
 	
 func set_dst_v(v : Vector2i, val: float, destmap_ID : int):
-	var idx = (v.y * x_size) + v.x
-	destination_maps[destmap_ID][idx] = val
+	destination_maps[destmap_ID][v.x][v.y] = val
 	
 func get_dir(x: int, y: int) -> Vector2:
-	var idx = (y * x_size) + x
-	return direction_map[idx]
+	return 	direction_map[x][y]
 
 func get_dir_v(v : Vector2i) -> Vector2:
-	var idx = (v.y * x_size) + v.x
-	return direction_map[idx]
+	return direction_map[v.x][v.y]
 
 func set_dir(x: int, y: int, val: float):
-	var idx = (y * x_size) + x
-	direction_map[idx] = val
+	direction_map[x][y] = val
 	
 func set_dir_v(v : Vector2i, val: float):
-	var idx = (v.y * x_size) + v.x
-	direction_map[idx] = val
+	direction_map[v.x][v.y] = val
 
 func vec_NAN(vec : Vector2) -> bool:
 	return (is_nan(vec.x) || is_nan(vec.y))
@@ -135,23 +131,29 @@ func visit_nbrs(pos : Vector2i, bfs_array : Array, destmap_ID : int) -> void:
 			set_dst_v(pos - dir, c_val + dir.length(), destmap_ID)
 			bfs_array.append(pos - dir)
 
-func construct_destination_maps() -> void:
+func initialize_traffic_maps() -> void:
 	destination_maps.resize(N_maps)
 	destination_maps.fill([]) # All destination-maps start from this template
 	var dir_img = texture.get_image()
 	
 	var initial_destmap_setup : Array = []
-	for y in y_size:
-		for x in x_size:
-			direction_map.append(col_to_vec(dir_img.get_pixel(x, y)))
+	for x in x_size:
+		direction_map.append([])
+		initial_destmap_setup.append([])
+		
+		occupancy_map.append([])
+		occupancy_map[x].resize(y_size)
+		occupancy_map[x].fill(-1)
+		
+		for y in y_size:
+			direction_map[x].append(col_to_vec(dir_img.get_pixel(x, y)))
 			if(dir_img.get_pixel(x, y) == Color.BLACK):
-				initial_destmap_setup.append(-1.0) # Impassable square
+				initial_destmap_setup[x].append(-1.0) # Impassable square
 			else:
-				initial_destmap_setup.append(INF) # Passable square
-				
+				initial_destmap_setup[x].append(INF) # Passable square
 	
 	for destmap_ID in range(0, N_maps):
-		destination_maps[destmap_ID] = initial_destmap_setup.duplicate()
+		destination_maps[destmap_ID] = initial_destmap_setup.duplicate(true)
 		var dest = find_random_destination()
 		set_dst_v(dest, 0.0, destmap_ID)
 		var bfs_array = []
@@ -165,6 +167,9 @@ func construct_destination_maps() -> void:
 			bfs_array = new_bfs_array.duplicate()
 
 func draw_destination_map(destmap_ID : int) ->void:
+	if(destmap_ID == -1): 
+		draw_occupancy_map()
+		return
 	var destmap_img = Image.create(x_size, y_size, false, Image.FORMAT_RGBA8)
 	var largest_value = 0
 	for x in x_size:
@@ -186,6 +191,35 @@ func draw_destination_map(destmap_ID : int) ->void:
 				destmap_img.set_pixel(x, y, col)
 	self.texture = ImageTexture.create_from_image(destmap_img)
 
+func draw_occupancy_map() -> void:
+	var occmap_img = Image.create(x_size, y_size, false, Image.FORMAT_RGBA8)
+	for x in x_size:
+		for y in y_size:
+			if(occupancy_map[x][y] != -1):
+				occmap_img.set_pixel(x, y, Color.RED)
+			elif(vec_NAN(direction_map[x][y])):
+				occmap_img.set_pixel(x, y, Color.BLACK)
+			else:
+				occmap_img.set_pixel(x, y, Color.WHITE)
+				
+	self.texture = ImageTexture.create_from_image(occmap_img)
+
+# Returns true if agent can keep going to local destination.
+# Returns false if agent cannot.
+func register_agent_in_collision_map(agent : Node2D) -> bool:
+	# Physical position of agent
+	var agent_sqr : Vector2i = Vector2i(agent.position)
+	
+	# Update claimed square if needed
+	if (agent_sqr != agent.claimed_square_in_occupancy_map):
+		occupancy_map[agent.claimed_square_in_occupancy_map.x][agent.claimed_square_in_occupancy_map.y] = -1
+		occupancy_map[agent_sqr.x][agent_sqr.y] = agent.agent_ID
+		agent.claimed_square_in_occupancy_map = agent_sqr
+		
+	var local_agent_destination : Vector2i = Vector2i(agent.local_dest)
+	var loc_dest_val = occupancy_map[local_agent_destination.x][local_agent_destination.y]
+	
+	return (loc_dest_val == -1 || loc_dest_val == agent.agent_ID)
 
 func find_next_sqr(car : Node2D) -> Vector2:
 	var agent_sqr = Vector2i(floor(car.position.x), floor(car.position.y))
@@ -219,7 +253,7 @@ func _ready() -> void:
 	
 	self.position = Vector2(x_size/2.0, y_size/2.0)
 	
-	construct_destination_maps()
+	initialize_traffic_maps()
 	draw_destination_map(viewed_map)
 	
 	print(get_dst(1,1, 0))
@@ -233,6 +267,7 @@ func _ready() -> void:
 		car.destmap_ID = randi_range(0, N_maps-1)
 		car.traffic_system = self
 		car.name = str("Car(", n, ")")
+		car.agent_ID = n
 		if(n == followed_car): car.follow_this_car = true
 		
 		add_sibling.call_deferred(car)
@@ -240,13 +275,14 @@ func _ready() -> void:
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
 	info_txt_box.text = str(roundi(delta*1000), "ms\nDestination-Map: ", viewed_map)
+	if(viewed_map == -1): draw_destination_map(viewed_map)
 	
 func _input(event):
 	if(event.is_action_pressed("ui_up") && viewed_map < N_maps-1):
 		viewed_map += 1
 		draw_destination_map(viewed_map)
 		print("Showing destination-map: ", viewed_map)
-	if(event.is_action_pressed("ui_down") && viewed_map > 0):
+	if(event.is_action_pressed("ui_down") && viewed_map > -1):
 		viewed_map -= 1
 		draw_destination_map(viewed_map)
 		print("Showing destination-map: ", viewed_map)

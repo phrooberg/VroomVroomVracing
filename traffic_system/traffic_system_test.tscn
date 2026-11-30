@@ -1,8 +1,11 @@
 [gd_scene format=3 uid="uid://cs7m7lrxxaau5"]
 
-[ext_resource type="Texture2D" uid="uid://csyvp1ic7dc7v" path="res://traffic_system/grid_traffic_lanes_2.png" id="1_rj586"]
-[ext_resource type="Script" uid="uid://dim7o3m2th3fv" path="res://traffic_system/destmap_traffic.gd" id="3_0hol4"]
-[ext_resource type="PackedScene" uid="uid://c7mbacrddhscq" path="res://traffic_system/test_car.tscn" id="3_epypp"]
+[ext_resource type="Texture2D" uid="uid://csyvp1ic7dc7v" path="res://traffic_system/grid_traffic_lanes_2.png" id="1_tdxav"]
+[ext_resource type="Script" uid="uid://dim7o3m2th3fv" path="res://traffic_system/destmap_traffic.gd" id="2_ode1m"]
+[ext_resource type="PackedScene" uid="uid://c7mbacrddhscq" path="res://traffic_system/test_car.tscn" id="3_tbxcq"]
+
+[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_tdxav"]
+load_path = "res://.godot/imported/grid_traffic_lanes_2.png-5ff875ed53e812888285eca6cff95a98.ctex"
 
 [sub_resource type="LabelSettings" id="LabelSettings_di4bf"]
 line_spacing = 1.0
@@ -14,13 +17,12 @@ outline_color = Color(0, 0, 0, 1)
 [node name="Traffic System" type="Sprite2D" parent="." unique_id=1731398957 node_paths=PackedStringArray("info_txt_box")]
 texture_filter = 1
 position = Vector2(64, 32)
-texture = ExtResource("1_rj586")
-script = ExtResource("3_0hol4")
+texture = SubResource("CompressedTexture2D_tdxav")
+script = ExtResource("2_ode1m")
 info_txt_box = NodePath("../Camera2D/Label")
-base_texture = ExtResource("1_rj586")
-test_car_tscn = ExtResource("3_epypp")
-N_test_cars = 400
-followed_car = 0
+base_texture = ExtResource("1_tdxav")
+test_car_tscn = ExtResource("3_tbxcq")
+N_test_cars = 100
 N_maps = 10
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1560343801]
