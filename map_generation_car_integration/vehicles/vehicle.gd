@@ -22,6 +22,7 @@ var slip_angle = 0.0
 
 func _physics_process(delta: float) -> void:
 	_steer_target = Input.get_axis(&"turn_right", &"turn_left")
+	print(_steer_target)
 	_steer_target *= STEER_LIMIT
 	speed = linear_velocity.length()
 	brake = 5
