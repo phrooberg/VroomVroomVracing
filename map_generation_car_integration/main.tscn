@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cqow47bch5ocs"]
 
-[ext_resource type="Texture2D" uid="uid://dojeqavutr1pm" path="res://test_texture.png" id="1_0xm2m"]
-[ext_resource type="PackedScene" uid="uid://cit5kj8rbqphf" path="res://car_base.tscn" id="1_ig7tw"]
-[ext_resource type="PackedScene" uid="uid://cjufe6ntuvl7v" path="res://npc_car_base.tscn" id="3_h2yge"]
+[ext_resource type="Texture2D" uid="uid://dojeqavutr1pm" path="res://map_generation_car_integration/test_texture.png" id="1_0xm2m"]
+[ext_resource type="PackedScene" uid="uid://cit5kj8rbqphf" path="res://map_generation_car_integration/car_base.tscn" id="1_ig7tw"]
+[ext_resource type="PackedScene" uid="uid://cjufe6ntuvl7v" path="res://map_generation_car_integration/npc_car_base.tscn" id="3_h2yge"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_2f3fp"]
 size = Vector3(10000, 2, 10000)
