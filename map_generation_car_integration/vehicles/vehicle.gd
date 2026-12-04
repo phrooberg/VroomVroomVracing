@@ -35,7 +35,10 @@ var _steer_target = 0.0
 var slip_ratio = 1.0
 var slip_angle = 0.0
 
-func _physics_process(delta: float) -> void:	
+func _physics_process(delta: float) -> void:
+	_steer_target = Input.get_axis(&"turn_right", &"turn_left")
+	print(_steer_target)
+	_steer_target *= STEER_LIMIT
 	speed = linear_velocity.length()
 	
 	# Apply steering

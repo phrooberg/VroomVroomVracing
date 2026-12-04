@@ -1,9 +1,12 @@
 extends Sprite2D
+@export var DestinationPoint : Sprite2D
 @export var info_txt_box : Label
 @export var base_texture: Texture2D
 @export var test_car_tscn : Resource
+var agents : Array = []
 @export var N_test_cars : int
 @export var followed_car : int = -1
+@export var idle_time_weight : float = 1.0
 
 var x_size = 0
 var y_size = 0
@@ -77,7 +80,7 @@ var cAny = Color.WHITE
 
 func are_directions_compatible(dir_A : Vector2, dir_B : Vector2) ->bool:
 	var angle_AB = dir_A.angle_to(dir_B)
-	return (abs(angle_AB) < 1.0) # approx. +/- 45 degrees
+	return (abs(angle_AB) < 1.6) # approx. +/- 45 degrees
 	
 
 func col_to_str(col : Color) ->String:
@@ -224,6 +227,7 @@ func register_agent_in_collision_map(agent : Node2D) -> bool:
 func find_next_sqr(car : Node2D) -> Vector2:
 	var agent_sqr = Vector2i(floor(car.position.x), floor(car.position.y))
 	var agent_lane_dir = get_dir_v(agent_sqr)
+	var nbr_sqr : Vector2i
 	var nbr_val : float = INF
 	var nbr_lane_dir = Vector2(NAN, NAN)
 	var lowest_val : float = INF
@@ -231,15 +235,21 @@ func find_next_sqr(car : Node2D) -> Vector2:
 	for dir in [N, S, W, E, NE, NW, SE, SW]:
 		nbr_val = get_dst_v(agent_sqr + dir, car.destmap_ID)
 		nbr_lane_dir = get_dir_v(agent_sqr + dir)
+		
+		# Add idle-time weight to neighbor value if it is not occupied
+		nbr_sqr = Vector2i(agent_sqr + dir)
+		if(occupancy_map[nbr_sqr.x][nbr_sqr.y] == -1): 
+			nbr_val -= car.time_idle * idle_time_weight
+			
 		if (nbr_val < lowest_val && nbr_val != -1 && is_passable_v(agent_lane_dir, nbr_lane_dir, dir)):
 			lowest_val = nbr_val
 			candidate_sqr = agent_sqr + dir
 			
 	if (lowest_val == 0.0):
 		car.destmap_ID = randi_range(0, N_maps-1)
-		if(car.follow_this_car):
-			viewed_map = car.destmap_ID
-			draw_destination_map(viewed_map)
+		#if(car.follow_this_car):
+			#viewed_map = car.destmap_ID
+			#draw_destination_map(viewed_map)
 	if (lowest_val == INF):
 		printerr("WARNING: ", car.name, " -> destination: ", car.destmap_ID, " cannot find a valid route.")
 		car.destmap_ID = randi_range(0, N_maps-1)
@@ -268,14 +278,20 @@ func _ready() -> void:
 		car.traffic_system = self
 		car.name = str("Car(", n, ")")
 		car.agent_ID = n
-		if(n == followed_car): car.follow_this_car = true
 		
+		agents.append(car)
 		add_sibling.call_deferred(car)
 	
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
-	info_txt_box.text = str(roundi(delta*1000), "ms\nDestination-Map: ", viewed_map)
+	info_txt_box.text = str(roundi(delta*1000), "ms\nDestination-Map: ", viewed_map, " Followed Agent: ", followed_car, "/", N_test_cars-1)
 	if(viewed_map == -1): draw_destination_map(viewed_map)
+	
+	if(followed_car > -1):
+		DestinationPoint.position = agents[followed_car].local_dest
+		DestinationPoint.visible = true
+	else: 
+		DestinationPoint.visible = false
 	
 func _input(event):
 	if(event.is_action_pressed("ui_up") && viewed_map < N_maps-1):
@@ -286,3 +302,7 @@ func _input(event):
 		viewed_map -= 1
 		draw_destination_map(viewed_map)
 		print("Showing destination-map: ", viewed_map)
+	if(event.is_action_pressed("follow_car_inc") && followed_car < N_test_cars-1):
+		followed_car += 1
+	if(event.is_action_pressed("follow_car_dec") && followed_car > -1):
+		followed_car -= 1
