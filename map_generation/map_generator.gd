@@ -7,22 +7,22 @@ extends Node3D
 ##   - anything else = road (white or any colour, e.g. traffic lane colours)
 ## The top of the image is north, which is -Z in Godot.
 ##
-## Small grid images use one pixel per tile. Large drawn images (for example
-## 1254 x 1254 with roads about 14 pixels wide) are scaled down automatically,
-## so that a road becomes about road_width_tiles tiles wide.
+## The game uses one city map (maps/City.png, 1254 x 1254 px). It is scaled
+## down automatically so that a road becomes about road_width_tiles tiles wide.
 ##
-## Usage: put this node in a scene, pick a PNG in "Map Texture", run.
-## From code: generate_from_texture(), generate_from_file() or generate_from_image().
+## Usage: put this node in a scene with City.png in "Map Texture" and run.
+## The map is built once, in _ready(). Other code reads it through the grid
+## helpers below (is_road, grid_to_world, world_to_grid, ...).
 ## This script does not depend on any other script in the project.
 
 signal map_generated
 
+## The city map PNG. When left empty, CITY_MAP_PATH is used.
 @export var map_texture: Texture2D
-@export var generate_on_ready := true
 ## Size of one tile in metres.
 @export var tile_size := 4.0
 ## How many image pixels make one tile. 0 = automatic: roads become about
-## road_width_tiles wide (1 for small grid images, about 7 for 1254 px drawings).
+## road_width_tiles wide (about 7 for City.png).
 @export var pixels_per_tile := 0
 ## Road width (in tiles) to aim for when pixels_per_tile is automatic.
 @export var road_width_tiles := 2
@@ -37,6 +37,7 @@ signal map_generated
 ## Seed for building heights. 0 = different every time.
 @export var map_seed := 0
 
+const CITY_MAP_PATH := "res://map_generation/maps/City.png"
 const ROAD_COLOR := Color(0.22, 0.22, 0.24)
 const GROUND_COLOR := Color(0.45, 0.45, 0.42)
 const BUILDING_COLOR := Color(0.62, 0.6, 0.57)
@@ -51,87 +52,27 @@ var width := 0
 var height := 0
 ## 1 = road, 0 = building. Index with y * width + x.
 var road := PackedByteArray()
-## The image the current map was built from (full size).
+## The image the map was built from (full size).
 var source_image: Image
 ## The map with one pixel per tile: black = building, otherwise the road colour.
 ## Save it with tile_image.save_png(path) to use the same grid somewhere else.
 var tile_image: Image
-## Pixels per tile used for the current map.
+## Pixels per tile used for the map.
 var used_pixels_per_tile := 1
 
 var _built: Node3D
 
 
 func _ready() -> void:
-	if generate_on_ready and map_texture:
-		generate_from_texture(map_texture)
+	if map_texture == null:
+		map_texture = load(CITY_MAP_PATH) as Texture2D
+	if map_texture == null:
+		push_error("MapGenerator: could not load the city map '%s'" % CITY_MAP_PATH)
+		return
+	_build(map_texture.get_image())
 
 
 # --- Public API -------------------------------------------------------------
-
-func generate_from_texture(tex: Texture2D) -> void:
-	generate_from_image(tex.get_image())
-
-
-## Loads a PNG from res://, user:// or any absolute path and builds the map.
-func generate_from_file(path: String) -> bool:
-	var img: Image = null
-	if ResourceLoader.exists(path):
-		var tex := load(path) as Texture2D
-		if tex:
-			img = tex.get_image()
-	if img == null:
-		img = Image.load_from_file(path)
-	if img == null or img.is_empty():
-		push_error("MapGenerator: could not load image '%s'" % path)
-		return false
-	generate_from_image(img)
-	return true
-
-
-func generate_from_image(img: Image) -> void:
-	img = img.duplicate()
-	if img.is_compressed():
-		img.decompress()
-	img.convert(Image.FORMAT_RGBA8)
-	source_image = img
-	used_pixels_per_tile = pixels_per_tile if pixels_per_tile > 0 else estimate_pixels_per_tile(img)
-	tile_image = _make_tile_image(img, used_pixels_per_tile)
-	width = tile_image.get_width()
-	height = tile_image.get_height()
-
-	road.resize(width * height)
-	for y in height:
-		for x in width:
-			road[y * width + x] = 0 if tile_image.get_pixel(x, y) == Color.BLACK else 1
-
-	clear_map()
-	_built = Node3D.new()
-	_built.name = "GeneratedMap"
-
-	var rng := RandomNumberGenerator.new()
-	if map_seed != 0:
-		rng.seed = map_seed
-	else:
-		rng.randomize()
-
-	_build_ground()
-	_build_roads()
-	_build_buildings(rng)
-	_build_walls()
-	_build_north_marker()
-	# Added to the scene last: adding thousands of colliders to a body that is
-	# already in the scene is much slower than adding the finished map at once.
-	add_child(_built)
-	map_generated.emit()
-
-
-func clear_map() -> void:
-	if _built:
-		remove_child(_built)
-		_built.queue_free()
-		_built = null
-
 
 func is_inside(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
@@ -168,6 +109,42 @@ func get_map_center() -> Vector3:
 
 
 # --- Building the scene -----------------------------------------------------
+
+func _build(img: Image) -> void:
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	source_image = img
+	used_pixels_per_tile = pixels_per_tile if pixels_per_tile > 0 else estimate_pixels_per_tile(img)
+	tile_image = _make_tile_image(img, used_pixels_per_tile)
+	width = tile_image.get_width()
+	height = tile_image.get_height()
+
+	road.resize(width * height)
+	for y in height:
+		for x in width:
+			road[y * width + x] = 0 if tile_image.get_pixel(x, y) == Color.BLACK else 1
+
+	_built = Node3D.new()
+	_built.name = "GeneratedMap"
+
+	var rng := RandomNumberGenerator.new()
+	if map_seed != 0:
+		rng.seed = map_seed
+	else:
+		rng.randomize()
+
+	_build_ground()
+	_build_roads()
+	_build_buildings(rng)
+	_build_walls()
+	_build_north_marker()
+	# Added to the scene last: adding thousands of colliders to a body that is
+	# already in the scene is much slower than adding the finished map at once.
+	add_child(_built)
+	map_generated.emit()
+
 
 func _is_building_color(c: Color) -> bool:
 	return c.a < 0.5 or maxf(c.r, maxf(c.g, c.b)) <= dark_threshold
@@ -595,106 +572,3 @@ func _build_north_marker() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3(width * tile_size * 0.5, 6.0, -tile_size * 3.0)
 	_built.add_child(label)
-
-
-# --- Random maps ------------------------------------------------------------
-
-## Makes a random grid-city image with one pixel per tile: 2-tile-wide roads
-## and a black border. With lanes = true the roads get traffic lane colours
-## (blue northbound, yellow southbound, green westbound, red eastbound, white crossings).
-## Save it with img.save_png("user://my_map.png") or pass it to generate_from_image().
-static func make_random_city_image(w := 48, h := 48, seed_value := 0, lanes := true,
-		remove_fraction := 0.25) -> Image:
-	var rng := RandomNumberGenerator.new()
-	if seed_value != 0:
-		rng.seed = seed_value
-	else:
-		rng.randomize()
-
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color.BLACK)
-	var xs := _road_lines(w, rng)
-	var ys := _road_lines(h, rng)
-
-	# Each segment: [Rect2i, horizontal]
-	var segments: Array = []
-	for y in ys:
-		for i in xs.size() - 1:
-			segments.append([Rect2i(xs[i] + 2, y, xs[i + 1] - xs[i] - 2, 2), true])
-	for x in xs:
-		for i in ys.size() - 1:
-			segments.append([Rect2i(x, ys[i] + 2, 2, ys[i + 1] - ys[i] - 2), false])
-
-	for x in xs:
-		for y in ys:
-			img.fill_rect(Rect2i(x, y, 2, 2), Color.WHITE)
-	for seg in segments:
-		_paint_segment(img, seg[0], seg[1], lanes)
-
-	# Remove some street segments for variety, but keep every road connected.
-	segments.shuffle()
-	var to_remove := int(segments.size() * remove_fraction)
-	for seg in segments:
-		if to_remove <= 0:
-			break
-		img.fill_rect(seg[0], Color.BLACK)
-		if _is_connected(img):
-			to_remove -= 1
-		else:
-			_paint_segment(img, seg[0], seg[1], lanes)
-	return img
-
-
-static func _road_lines(size: int, rng: RandomNumberGenerator) -> Array[int]:
-	var lines: Array[int] = [1]
-	var last := size - 3
-	while true:
-		var next: int = lines.back() + 2 + rng.randi_range(5, 11)
-		if next > last:
-			break
-		lines.append(next)
-	if lines.size() > 1 and last - lines.back() < 5:
-		lines[lines.size() - 1] = last
-	elif lines.back() != last:
-		lines.append(last)
-	return lines
-
-
-static func _paint_segment(img: Image, r: Rect2i, horizontal: bool, lanes: bool) -> void:
-	if not lanes:
-		img.fill_rect(r, Color.WHITE)
-	elif horizontal:
-		img.fill_rect(Rect2i(r.position.x, r.position.y, r.size.x, 1), Color.GREEN)  # westbound
-		img.fill_rect(Rect2i(r.position.x, r.position.y + 1, r.size.x, 1), Color.RED)  # eastbound
-	else:
-		img.fill_rect(Rect2i(r.position.x, r.position.y, 1, r.size.y), Color.YELLOW)  # southbound
-		img.fill_rect(Rect2i(r.position.x + 1, r.position.y, 1, r.size.y), Color.BLUE)  # northbound
-
-
-static func _is_connected(img: Image) -> bool:
-	var w := img.get_width()
-	var h := img.get_height()
-	var total := 0
-	var start := Vector2i(-1, -1)
-	for y in h:
-		for x in w:
-			if img.get_pixel(x, y) != Color.BLACK:
-				total += 1
-				if start.x < 0:
-					start = Vector2i(x, y)
-	if total == 0:
-		return false
-	var seen := {start: true}
-	var queue: Array[Vector2i] = [start]
-	var head := 0
-	while head < queue.size():
-		var c := queue[head]
-		head += 1
-		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			var n: Vector2i = c + d
-			if n.x < 0 or n.y < 0 or n.x >= w or n.y >= h or seen.has(n):
-				continue
-			if img.get_pixelv(n) != Color.BLACK:
-				seen[n] = true
-				queue.append(n)
-	return seen.size() == total
