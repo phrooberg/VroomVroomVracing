@@ -1,11 +1,10 @@
 [gd_scene format=3 uid="uid://derf2ajin1imu"]
 
 [ext_resource type="Texture2D" uid="uid://csyvp1ic7dc7v" path="res://traffic_system/grid_traffic_lanes_2.png" id="1_lf400"]
+[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://map_generation_car_integration/vehicles/player_control.gd" id="2_5nm5h"]
 [ext_resource type="PackedScene" uid="uid://cit5kj8rbqphf" path="res://map_generation_car_integration/car_base.tscn" id="3_5nm5h"]
 [ext_resource type="Script" uid="uid://d0pc1ai8ve2w5" path="res://traffic_system_3D/traffic_manager.gd" id="3_72d7m"]
-[ext_resource type="PackedScene" uid="uid://b8c54drerfd43" path="res://traffic_system_3D/npc_vehicle.tscn" id="4_ikd5w"]
-
-[sub_resource type="DrawableTexture2D" id="DrawableTexture2D_di4bf"]
+[ext_resource type="PackedScene" uid="uid://cjufe6ntuvl7v" path="res://map_generation_car_integration/npc_car_base.tscn" id="6_cqcvi"]
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_di4bf"]
 
@@ -16,11 +15,11 @@ outline_color = Color(0, 0, 0, 1)
 
 [node name="3dTrafficTest" type="Node3D" unique_id=442486768]
 
-[node name="PlayerVehicle" parent="." unique_id=340126786 instance=ExtResource("3_5nm5h")]
-transform = Transform3D(0.07467543, 0, 0.9972079, 0, 1, 0, -0.9972079, 0, 0.07467543, -17.866285, 0.6605692, 0)
-
 [node name="TrafficSystem" type="Sprite3D" parent="." unique_id=1219371408 node_paths=PackedStringArray("info_txt_box")]
-pixel_size = 4.0
+transform = Transform3D(1, 0, 0, 0, -1, 8.742278e-08, 0, -8.742278e-08, -1, 0, 0, 0)
+centered = false
+flip_v = true
+pixel_size = 2.0
 axis = 1
 transparent = false
 alpha_scissor_threshold = 0.0
@@ -29,12 +28,16 @@ texture_filter = 0
 texture = ExtResource("1_lf400")
 script = ExtResource("3_72d7m")
 info_txt_box = NodePath("../Label")
-base_texture = SubResource("DrawableTexture2D_di4bf")
-test_car_tscn = ExtResource("4_ikd5w")
+base_texture = ExtResource("1_lf400")
+test_car_tscn = ExtResource("6_cqcvi")
 N_test_cars = 1
 followed_car = 0
 idle_time_weight = 10.0
 N_maps = 10
+
+[node name="PlayerVehicle" parent="." unique_id=1960497579 instance=ExtResource("3_5nm5h")]
+transform = Transform3D(0.07467543, 0, 0.9972079, 0, 1, 0, -0.9972079, 0, 0.07467543, 14.0180435, 1, 11.228056)
+script = ExtResource("2_5nm5h")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=2041794764]
 

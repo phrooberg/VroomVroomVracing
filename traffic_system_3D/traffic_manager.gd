@@ -48,15 +48,13 @@ func set_dir_v(v : Vector2i, val: float):
 func vec_NAN(vec : Vector2) -> bool:
 	return (is_nan(vec.x) || is_nan(vec.y))
 
-func find_random_destination() -> Vector3i:
-	var dest = Vector3i(0,0,0)
+func find_random_destination() -> Vector2i:
+	var dest = Vector2i(0,0)
 	while (true):
 		dest.x = randi() % x_size
-		dest.z = randi() % y_size
+		dest.y = randi() % y_size
 		if(!vec_NAN(get_dir(dest.x, dest.y))): 
 			break # Break if valid square
-	dest *= pixel_size
-	dest.y = 1.0
 	return dest
 
 var N = Vector2i(0,-1)
@@ -226,8 +224,8 @@ func register_agent_in_collision_map(agent : Node3D) -> bool:
 	
 	return (loc_dest_val == -1 || loc_dest_val == agent.agent_ID)
 
-func find_next_sqr(car : Node2D) -> Vector2:
-	var agent_sqr = Vector2i(floor(car.position.x/pixel_size), floor(car.position.y/pixel_size))
+func find_next_sqr(agent : Node3D) -> Vector3:
+	var agent_sqr = Vector2i(floor(agent.position.x/pixel_size), floor(agent.position.z/pixel_size))
 	var agent_lane_dir = get_dir_v(agent_sqr)
 	var nbr_sqr : Vector2i
 	var nbr_val : float = INF
@@ -235,28 +233,28 @@ func find_next_sqr(car : Node2D) -> Vector2:
 	var lowest_val : float = INF
 	var candidate_sqr : Vector2i = agent_sqr
 	for dir in [N, S, W, E, NE, NW, SE, SW]:
-		nbr_val = get_dst_v(agent_sqr + dir, car.destmap_ID)
+		nbr_val = get_dst_v(agent_sqr + dir, agent.destmap_ID)
 		nbr_lane_dir = get_dir_v(agent_sqr + dir)
 		
 		# Add idle-time weight to neighbor value if it is not occupied
 		nbr_sqr = Vector2i(agent_sqr + dir)
 		if(occupancy_map[nbr_sqr.x][nbr_sqr.y] == -1): 
-			nbr_val -= car.time_idle * idle_time_weight
+			nbr_val -= agent.time_idle * idle_time_weight
 			
 		if (nbr_val < lowest_val && nbr_val != -1 && is_passable_v(agent_lane_dir, nbr_lane_dir, dir)):
 			lowest_val = nbr_val
 			candidate_sqr = agent_sqr + dir
 			
 	if (lowest_val == 0.0):
-		car.destmap_ID = randi_range(0, N_maps-1)
+		agent.destmap_ID = randi_range(0, N_maps-1)
 		#if(car.follow_this_car):
 			#viewed_map = car.destmap_ID
 			#draw_destination_map(viewed_map)
 	if (lowest_val == INF):
-		printerr("WARNING: ", car.name, " -> destination: ", car.destmap_ID, " cannot find a valid route.")
-		car.destmap_ID = randi_range(0, N_maps-1)
+		printerr("WARNING: ", agent.name, " -> destination: ", agent.destmap_ID, " cannot find a valid route.")
+		agent.destmap_ID = randi_range(0, N_maps-1)
 		
-	return Vector2((candidate_sqr.x + 0.5)*pixel_size, (candidate_sqr.y + 0.5)*pixel_size)
+	return Vector3((candidate_sqr.x + 0.5)*pixel_size, 1.0, (candidate_sqr.y + 0.5)*pixel_size)
 	
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -267,8 +265,9 @@ func _ready() -> void:
 	draw_destination_map(viewed_map)
 	
 	for n in range(0, N_test_cars):
-		var car : Node3D = test_car_tscn.instantiate()
-		car.position = find_random_destination()
+		var car = test_car_tscn.instantiate()
+		var random_pos = find_random_destination()
+		car.position = Vector3(random_pos.x*pixel_size, 1.0, random_pos.y*pixel_size)
 		car.destmap_ID = randi_range(0, N_maps-1)
 		car.traffic_system = self
 		car.name = str("Car(", n, ")")
@@ -283,11 +282,11 @@ func _process(delta: float) -> void:
 	if(viewed_map == -1): draw_destination_map(viewed_map)
 	
 func _input(event):
-	if(event.is_action_pressed("ui_up") && viewed_map < N_maps-1):
+	if(event.is_action_pressed("mapview_increment") && viewed_map < N_maps-1):
 		viewed_map += 1
 		draw_destination_map(viewed_map)
 		print("Showing destination-map: ", viewed_map)
-	if(event.is_action_pressed("ui_down") && viewed_map > -1):
+	if(event.is_action_pressed("mapview_decrement") && viewed_map > -1):
 		viewed_map -= 1
 		draw_destination_map(viewed_map)
 		print("Showing destination-map: ", viewed_map)
