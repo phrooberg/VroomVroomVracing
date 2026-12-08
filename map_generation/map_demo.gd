@@ -6,6 +6,13 @@ extends Node3D
 ##   WASD or arrows  move camera
 ##   Q / E           rotate
 ##   mouse wheel     zoom
+##   M               save the tile map as a PNG (one pixel per tile)
+##   X               export the 3D map as a reusable scene (.scn)
+
+## Where X saves the 3D map. res:// can only be written when the game is run
+## from the editor; an exported game saves to user:// instead.
+const SCENE_EXPORT_PATH := "res://map_generation/exported/city_map.scn"
+const SCENE_EXPORT_PATH_USER := "user://city_map.scn"
 
 @onready var map: MapGenerator = $MapGenerator
 @onready var camera: Camera3D = $Camera3D
@@ -28,11 +35,24 @@ func _ready() -> void:
 	info.text = ("City: %d x %d px image -> %d x %d tiles (%d px per tile), %d road tiles\n" % [
 			img.get_width(), img.get_height(), map.width, map.height, map.used_pixels_per_tile,
 			map.get_road_cells().size()]
-		+ "WASD/arrows move · Q/E rotate · wheel zoom")
+		+ "WASD/arrows move · Q/E rotate · wheel zoom · M save tile map PNG · X export 3D map scene")
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_M:
+				var path := "user://generated_map_%d.png" % Time.get_unix_time_from_system()
+				if map.export_png(path) == OK:
+					print("Saved tile map PNG to ", ProjectSettings.globalize_path(path))
+			KEY_X:
+				var path := SCENE_EXPORT_PATH if OS.has_feature("editor") else SCENE_EXPORT_PATH_USER
+				var had_previous := FileAccess.file_exists(path)
+				if map.export_scene(path) == OK:
+					print("Exported 3D map scene to ", path, " (", ProjectSettings.globalize_path(path), ")")
+					if had_previous:
+						print("Previous export kept as ", MapGenerator.get_backup_path(path))
+	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_distance = maxf(20.0, _distance * 0.9)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
