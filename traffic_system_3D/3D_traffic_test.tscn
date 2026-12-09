@@ -1,0 +1,54 @@
+[gd_scene format=3 uid="uid://derf2ajin1imu"]
+
+[ext_resource type="Texture2D" uid="uid://csyvp1ic7dc7v" path="res://traffic_system/grid_traffic_lanes_2.png" id="1_lf400"]
+[ext_resource type="PackedScene" uid="uid://cit5kj8rbqphf" path="res://map_generation_car_integration/car_base.tscn" id="3_5nm5h"]
+[ext_resource type="Script" uid="uid://d0pc1ai8ve2w5" path="res://traffic_system_3D/traffic_manager.gd" id="3_72d7m"]
+[ext_resource type="PackedScene" uid="uid://b8c54drerfd43" path="res://traffic_system_3D/npc_vehicle.tscn" id="4_ikd5w"]
+
+[sub_resource type="DrawableTexture2D" id="DrawableTexture2D_di4bf"]
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_di4bf"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_72d7m"]
+line_spacing = 1.0
+outline_size = 8
+outline_color = Color(0, 0, 0, 1)
+
+[node name="3dTrafficTest" type="Node3D" unique_id=442486768]
+
+[node name="PlayerVehicle" parent="." unique_id=340126786 instance=ExtResource("3_5nm5h")]
+transform = Transform3D(0.07467543, 0, 0.9972079, 0, 1, 0, -0.9972079, 0, 0.07467543, -17.866285, 0.6605692, 0)
+
+[node name="TrafficSystem" type="Sprite3D" parent="." unique_id=1219371408 node_paths=PackedStringArray("info_txt_box")]
+pixel_size = 4.0
+axis = 1
+transparent = false
+alpha_scissor_threshold = 0.0
+alpha_hash_scale = 0.0
+texture_filter = 0
+texture = ExtResource("1_lf400")
+script = ExtResource("3_72d7m")
+info_txt_box = NodePath("../Label")
+base_texture = SubResource("DrawableTexture2D_di4bf")
+test_car_tscn = ExtResource("4_ikd5w")
+N_test_cars = 1
+followed_car = 0
+idle_time_weight = 10.0
+N_maps = 10
+
+[node name="StaticBody3D" type="StaticBody3D" parent="." unique_id=2041794764]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StaticBody3D" unique_id=1175540840]
+transform = Transform3D(1.625, 0, 0, 0, 1.625, 0, 0, 0, 1.625, 0, 0, 0)
+shape = SubResource("WorldBoundaryShape3D_di4bf")
+
+[node name="Label" type="Label" parent="." unique_id=446979642]
+texture_filter = 1
+offset_right = 273.6842
+offset_bottom = 147.36841
+scale = Vector2(0.125, 0.125)
+offset_transform_position = Vector2(-37.66, -21.285)
+offset_transform_scale = Vector2(0.135, 0.135)
+text = "delta ms
+destmap: 0"
+label_settings = SubResource("LabelSettings_72d7m")

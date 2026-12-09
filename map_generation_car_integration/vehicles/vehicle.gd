@@ -42,7 +42,10 @@ extends VehicleBody3D
 func _ready() -> void:
 	print("test")
 
-func _physics_process(delta: float) -> void:	
+func _physics_process(delta: float) -> void:
+	_steer_target = Input.get_axis(&"turn_right", &"turn_left")
+	print(_steer_target)
+	_steer_target *= STEER_LIMIT
 	speed = linear_velocity.length()
 	
 	# Apply steering
