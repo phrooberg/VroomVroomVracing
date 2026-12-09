@@ -2,10 +2,11 @@ extends VehicleBody3D
 
 #TODO separate all the car data out from physics handling to allow for different car setups
 # How fast the wheels turn
-@export var steer_speed = 2.1
+@export var steer_speed = 2.5
 # How fast the wheels return to forward position when no steering input is given
+# TODO Make it adjust steer_speed also, not just steer target as that is still limited by steer_speed.
 # NOTE: Must be 0 < x < 1.0 as it's applied multiplicatively
-@export var steer_return_speed = 0.7
+@export var steer_return_speed = 0.5
 # How far the wheels can turn
 @export var steer_limit = 0.5
 
@@ -13,6 +14,8 @@ extends VehicleBody3D
 @export var engine_force_value := 3000.0
 # Braking force applied by engine, slowing the car down when not accelerating. 
 @export var engine_brake_force := 5
+# Current Gear, currently assumes 6 gears: 5 forward + reverse (gear 0)
+@export var gear := 1
 
 # Strength of braking force
 @export var BRAKE_STRENGTH = 30.0
@@ -25,15 +28,19 @@ extends VehicleBody3D
 
 # Wheel friction
 # Lower on the rear simulates rear wheel drive (kind of, technically it's always all wheel drive)
-# TODO some weird behaviour (massive snap oversteer) is caused by this, fix by adding actual RWD
+# TODO increase grip at higher speeds to turn correctly
 @export var base_front_wheel_friction: float = 2.2
 @export var base_rear_wheel_friction: float = 2.0
 
 # Default values
-var speed = 0.0
-var _steer_target = 0.0
-var slip_ratio = 1.0
-var slip_angle = 0.0
+@export var speed: float = 0.0
+@export var _steer_target = 0.0
+@export var slip_ratio = 1.0
+@export var slip_angle = 0.0
+@export var Acc_Force_Amplitude = 1.0
+
+func _ready() -> void:
+	print("test")
 
 func _physics_process(delta: float) -> void:	
 	speed = linear_velocity.length()
@@ -46,15 +53,27 @@ func _physics_process(delta: float) -> void:
 	brake = engine_brake_force
 	
 	# Cut engine force
-	# TODO replace with a rev system
+	#TODO make a better system than this
 	engine_force = 0.0
+	if gear == 1:
+		Acc_Force_Amplitude = 1.0
+	elif gear == 2:
+		Acc_Force_Amplitude = 0.98
+	elif gear == 3:
+		Acc_Force_Amplitude = 0.95
+	elif gear == 4:
+		Acc_Force_Amplitude = 0.9
+	elif gear == 5:
+		Acc_Force_Amplitude = 0.8
+	else:
+		Acc_Force_Amplitude = 1.0
 	
-	# Restore grip when not accelerating
+	# Restore grip when not accelerating or braking
+	# TODO clean up into a nicer method that doesn't just set it to 1
 	if slip_ratio < 1.0:
 		slip_ratio += 0.03 
 	else:
 		slip_ratio = 1.0
-	
 	# Calculate slip angle for front wheels (wheel directions relative to car direction)
 	# NOTE it assumes both wheels are pointing the same direction.
 	var wheel_direction = -front_left_wheel.global_transform.basis.x
@@ -70,17 +89,24 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_player_control_accelerate() -> void:
-	engine_force = engine_force_value * sin(clampf(speed / 30, PI/3, PI))
+	# TODO make a proper function for setting gear
+	gear = clampi(sqrt(speed)/1.3, 1, 5)
+	engine_force = engine_force_value * (sin(clampf(speed / 30, PI/3, PI)) * Acc_Force_Amplitude)
 	slip_ratio = 1.0 - clampf(engine_force / 1200 / speed, 0.0, 1.0)
+	
 
 
 func _on_player_control_reverse() -> void:
 	if speed > 8.0:
-		brake = BRAKE_STRENGTH
-		slip_ratio = 1.0 - clampf(speed / 200, 0.0, 1.0)
+		slip_ratio = clampf(BRAKE_STRENGTH / speed, 0.0, 1.0)
+		# Decrease brake strength by slip ratio to simulate wheels slipping 
+		# (reducing brake force as braking then only happens by friction between tire and ground, 
+		# rather than wheel and brakes)
+		brake = BRAKE_STRENGTH * (mass / 100) * slip_ratio / clampf((speed ** 2), 0.0, 5.0)
 		engine_force = 0.0
 	else:
 		engine_force = -engine_force_value
+		gear = 0
 
 
 func _on_player_control_turn_left() -> void:
