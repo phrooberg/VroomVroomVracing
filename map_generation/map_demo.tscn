@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cmsqbbvrw6ts7"]
 
 [ext_resource type="Script" uid="uid://8r00xgkaxt7u" path="res://map_generation/map_demo.gd" id="1_demo"]
 [ext_resource type="Script" uid="uid://coib7nyyy8scq" path="res://map_generation/map_generator.gd" id="2_map"]
-[ext_resource type="Texture2D" uid="uid://dbrleaxxxf5f7" path="res://map_generation/maps/city_1.png" id="3_png"]
+[ext_resource type="Texture2D" uid="uid://c4jpwb7gbealt" path="res://map_generation/maps/City.png" id="3_png"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -11,27 +11,27 @@ ambient_light_source = 2
 ambient_light_color = Color(1, 1, 1, 1)
 ambient_light_energy = 0.4
 
-[node name="MapDemo" type="Node3D"]
+[node name="MapDemo" type="Node3D" unique_id=1866294381]
 script = ExtResource("1_demo")
 
-[node name="MapGenerator" type="Node3D" parent="."]
+[node name="MapGenerator" type="Node3D" parent="." unique_id=978109931]
 script = ExtResource("2_map")
 map_texture = ExtResource("3_png")
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1257515102]
 far = 5000.0
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=127787679]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 50, 0)
 shadow_enabled = true
 directional_shadow_max_distance = 1500.0
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=827137409]
 environment = SubResource("env")
 
-[node name="UI" type="CanvasLayer" parent="."]
+[node name="UI" type="CanvasLayer" parent="." unique_id=1427512438]
 
-[node name="Info" type="Label" parent="UI"]
+[node name="Info" type="Label" parent="UI" unique_id=410524689]
 offset_left = 12.0
 offset_top = 8.0
 offset_right = 900.0

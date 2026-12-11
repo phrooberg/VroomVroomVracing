@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://cqow47bch5ocs"]
+
+[ext_resource type="Texture2D" uid="uid://6h3r8js8lwl0" path="res://vehicles/test_texture.png" id="1_h2yge"]
+[ext_resource type="PackedScene" uid="uid://cit5kj8rbqphf" path="res://templates/car_base.tscn" id="1_ig7tw"]
+[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://vehicles/player_control.gd" id="2_h2yge"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_2f3fp"]
+size = Vector3(10000, 2, 10000)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1bvp3"]
+albedo_texture = ExtResource("1_h2yge")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_272bh"]
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv2_triplanar = true
+uv2_world_triplanar = true
+distance_fade_mode = 2
+distance_fade_max_distance = 200.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_2f3fp"]
+lightmap_size_hint = Vector2i(100004, 50026)
+material = SubResource("StandardMaterial3D_272bh")
+size = Vector3(10000, 2, 10000)
+
+[node name="Node" type="Node" unique_id=1200938433]
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1921288750]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=1984148415]
+shape = SubResource("BoxShape3D_2f3fp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground" unique_id=1026545038]
+material_override = SubResource("StandardMaterial3D_1bvp3")
+mesh = SubResource("BoxMesh_2f3fp")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=232883047]
+transform = Transform3D(1, 0, 0, 0, -2.9802326e-08, 1, 0, -1, -2.9802326e-08, 88, 88, 0)
+shadow_enabled = true
+
+[node name="CarBase" parent="." unique_id=340126786 instance=ExtResource("1_ig7tw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5986471, 0, 0.7703233)
+script = ExtResource("2_h2yge")
