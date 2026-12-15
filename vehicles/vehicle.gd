@@ -37,7 +37,7 @@ extends VehicleBody3D
 @export var _steer_target = 0.0
 @export var slip_ratio = 1.0
 @export var slip_angle = 0.0
-@export var Acc_Force_Amplitude = 1.0
+
 
 func _physics_process(delta: float) -> void:
 	speed = linear_velocity.length()

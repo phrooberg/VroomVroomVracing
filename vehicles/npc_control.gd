@@ -4,7 +4,7 @@ signal accelerate
 signal reverse
 signal turn_right
 signal turn_left
-
+signal brake
 
 var CRUISING_INTERVAL : float = 0.25 # about 15 degrees
 var traffic_system : Node
@@ -31,6 +31,9 @@ func _turn_right() -> void:
 		
 func _turn_left() -> void:
 	emit_signal("turn_left")
+
+func _brake() -> void:
+	emit_signal("brake")
 
 
 func _ready() -> void:
