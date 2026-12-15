@@ -74,6 +74,9 @@ N_test_cars = 1
 followed_car = 0
 N_maps = 10
 
+[node name="GeneratedMap" parent="." unique_id=554707695 instance=ExtResource("8_5vw27")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)
+
 [node name="GpsUIContainer" type="VBoxContainer" parent="." unique_id=844024309]
 anchors_preset = -1
 anchor_left = 0.17400001
@@ -114,6 +117,3 @@ mesh = SubResource("BoxMesh_nah7u")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FinishLine" unique_id=1848417315]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 13)
 shape = SubResource("BoxShape3D_john7")
-
-[node name="GeneratedMap" parent="." unique_id=554707695 instance=ExtResource("8_5vw27")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)

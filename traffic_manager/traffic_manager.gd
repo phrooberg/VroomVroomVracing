@@ -55,7 +55,7 @@ func to_map_coords(vec : Vector3) -> Vector2i:
 	return Vector2i(floor(vec.x/pixel_size), floor(vec.z/pixel_size))
 	
 func to_world_coords(vec : Vector2i) -> Vector3:
-	return Vector3((vec.x)*pixel_size, 1.0, (vec.y)*pixel_size)
+	return Vector3((vec.x+0.5)*pixel_size, 1.0, (vec.y+0.5)*pixel_size)
 	
 
 
