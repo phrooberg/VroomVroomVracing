@@ -8,7 +8,7 @@ extends VehicleBody3D
 # NOTE: Must be 0 < x < 1.0 as it's applied multiplicatively
 @export var steer_return_speed = 0.5
 # How far the wheels can turn
-@export var steer_limit = 0.3
+@export var steer_limit = 0.7
 
 # Engine power
 @export var engine_force_value := 1000.0
@@ -33,7 +33,7 @@ extends VehicleBody3D
 @export var slip_angle = 0.0
 
 # NPC control: top speed
-@export	var top_speed_kmh = 10 # Actual top speed will be a tiny amount below this
+@export	var top_speed_kmh = 50 # Actual top speed will be a tiny amount below this
 @export	var top_speed_ms = top_speed_kmh / 3.6
 
 func set_speed(new_speed_kmh : float) -> void:
