@@ -1,13 +1,13 @@
 [gd_scene format=3 uid="uid://cit5kj8rbqphf"]
 
-[ext_resource type="Script" uid="uid://0daajn4ujsbx" path="res://map_generation_car_integration/vehicles/vehicle.gd" id="1_r806m"]
-[ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://map_generation_car_integration/vehicles/meshes/wheel.res" id="2_3cqaw"]
-[ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://map_generation_car_integration/vehicles/meshes/minivan.res" id="3_cqia8"]
-[ext_resource type="Script" uid="uid://bn6duo5tdckuf" path="res://map_generation_car_integration/vehicles/follow_camera.gd" id="4_6igu8"]
-[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://map_generation_car_integration/vehicles/player_control.gd" id="6_ssg56"]
-[ext_resource type="Script" uid="uid://bfihp5h1y1kky" path="res://map_generation_car_integration/vehicles/ui.gd" id="7_2038t"]
-[ext_resource type="Script" uid="uid://c8dw8rqe2tmx3" path="res://map_generation_car_integration/vehicles/debug_ui.gd" id="8_smfkm"]
-[ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://map_generation_car_integration/vehicles/blob_shadow.png" id="11_3ryw5"]
+[ext_resource type="Script" uid="uid://0daajn4ujsbx" path="res://vehicles/vehicle.gd" id="1_r806m"]
+[ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://vehicles/meshes/wheel.res" id="2_3cqaw"]
+[ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://vehicles/meshes/minivan.res" id="3_cqia8"]
+[ext_resource type="Script" uid="uid://bn6duo5tdckuf" path="res://vehicles/follow_camera.gd" id="4_6igu8"]
+[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://vehicles/player_control.gd" id="6_ssg56"]
+[ext_resource type="Script" uid="uid://bfihp5h1y1kky" path="res://vehicles/ui.gd" id="7_2038t"]
+[ext_resource type="Script" uid="uid://c8dw8rqe2tmx3" path="res://vehicles/debug_ui.gd" id="8_smfkm"]
+[ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://vehicles/blob_shadow.png" id="11_3ryw5"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x74tc"]
 size = Vector3(0.954078, 1, 2.32662)

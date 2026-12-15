@@ -48,6 +48,17 @@ func set_dir_v(v : Vector2i, val: float):
 func vec_NAN(vec : Vector2) -> bool:
 	return (is_nan(vec.x) || is_nan(vec.y))
 
+var coord_offset_w : float = texture.get_width()/2.0 - 0.5
+var coord_offset_h : float = texture.get_height()/2.0 - 0.5
+
+func to_map_coords(vec : Vector3) -> Vector2i:
+	return Vector2i(floor(vec.x/pixel_size) + coord_offset_w, floor(vec.z/pixel_size) + coord_offset_h)
+	
+func to_world_coords(vec : Vector2i) -> Vector3:
+	return Vector3((vec.x - coord_offset_w)*pixel_size, 1.0, (vec.y - coord_offset_h)*pixel_size)
+	
+
+
 func find_random_destination() -> Vector2i:
 	var dest = Vector2i(0,0)
 	while (true):
@@ -209,9 +220,9 @@ func draw_occupancy_map() -> void:
 
 # Returns true if agent can keep going to local destination.
 # Returns false if agent cannot.
-func register_agent_in_collision_map(agent : Node3D) -> bool:
+func register_agent_in_collision_map(agent : Node) -> bool:
 	# Physical position of agent
-	var agent_sqr : Vector2i = Vector2i(agent.position.x/pixel_size, agent.position.z/pixel_size)
+	var agent_sqr : Vector2i = to_map_coords(agent.position)
 	
 	# Update claimed square if needed
 	if (agent_sqr != agent.claimed_square_in_occupancy_map):
@@ -219,14 +230,14 @@ func register_agent_in_collision_map(agent : Node3D) -> bool:
 		occupancy_map[agent_sqr.x][agent_sqr.y] = agent.agent_ID
 		agent.claimed_square_in_occupancy_map = agent_sqr
 		
-	var local_agent_destination : Vector2i = Vector2i(agent.local_destination.x, agent.local_destination.z)
+	var local_agent_destination : Vector2i = to_map_coords(agent.local_destination)
 	var loc_dest_val = occupancy_map[local_agent_destination.x][local_agent_destination.y]
 	
 	return (loc_dest_val == -1 || loc_dest_val == agent.agent_ID)
 
-func find_next_sqr(agent : Node3D) -> Vector3:
-	var agent_sqr = Vector2i(floor(agent.position.x/pixel_size), floor(agent.position.z/pixel_size))
-	var agent_lane_dir = get_dir_v(agent_sqr)
+func find_next_sqr(agent : Node) -> Vector3:
+	var agent_sqr : Vector2i = to_map_coords(agent.agent_car.position)
+	var agent_lane_dir : Vector2 = get_dir_v(agent_sqr)
 	var nbr_sqr : Vector2i
 	var nbr_val : float = INF
 	var nbr_lane_dir = Vector2(NAN, NAN)
@@ -254,7 +265,7 @@ func find_next_sqr(agent : Node3D) -> Vector3:
 		printerr("WARNING: ", agent.name, " -> destination: ", agent.destmap_ID, " cannot find a valid route.")
 		agent.destmap_ID = randi_range(0, N_maps-1)
 		
-	return Vector3((candidate_sqr.x + 0.5)*pixel_size, 1.0, (candidate_sqr.y + 0.5)*pixel_size)
+	return to_world_coords(candidate_sqr)
 	
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -265,20 +276,24 @@ func _ready() -> void:
 	draw_destination_map(viewed_map)
 	
 	for n in range(0, N_test_cars):
-		var car = test_car_tscn.instantiate()
+		var car : Node3D = test_car_tscn.instantiate()
 		var random_pos = find_random_destination()
-		car.position = Vector3(random_pos.x*pixel_size, 1.0, random_pos.y*pixel_size)
-		car.destmap_ID = randi_range(0, N_maps-1)
-		car.traffic_system = self
+		if(n == 0):		car.position = to_world_coords(Vector2i(1,1))
+		else:			car.position = to_world_coords(random_pos)
+		
 		car.name = str("Car(", n, ")")
-		car.agent_ID = n
+		
+		var car_npc_controller : Node = car.get_child(0).get_child(-1)
+		car_npc_controller.destmap_ID = randi_range(0, N_maps-1)
+		car_npc_controller.traffic_system = self
+		car_npc_controller.agent_ID = n
 		
 		agents.append(car)
 		add_sibling.call_deferred(car)
 	
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
-	info_txt_box.text = str(roundi(delta*1000), "ms\nDestination-Map: ", viewed_map, " Followed Agent: ", followed_car, "/", N_test_cars-1)
+	#info_txt_box.text = str(roundi(delta*1000), "ms\nDestination-Map: ", viewed_map, " Followed Agent: ", followed_car, "/", N_test_cars-1)
 	if(viewed_map == -1): draw_destination_map(viewed_map)
 	
 func _input(event):
