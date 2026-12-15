@@ -7,6 +7,7 @@ var gear : int
 func _ready() -> void:
 	# Somehow this is the best way I can find to do this
 	car = get_parent().get_parent().get_parent()
+	
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
