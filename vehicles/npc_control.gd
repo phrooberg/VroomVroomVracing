@@ -6,7 +6,11 @@ signal turn_right
 signal turn_left
 signal brake
 
-var CRUISING_INTERVAL : float = 0.25 # about 15 degrees
+var CRUISING_INTERVAL : float = 0.2617993878 # = 15' 
+var REVERSE_INTERVAL : float = 2.7925268032 # = 160'
+var REVERSE_DST_CUTOFF : float = 5.0
+var MAX_SPEED_kmh : float = 75
+
 var traffic_system : Node
 var agent_car : Node3D
 var destmap_ID = 0
@@ -37,7 +41,8 @@ func _brake() -> void:
 
 
 func _ready() -> void:
-	agent_car = self.get_parent().get_parent()
+	agent_car = self.get_parent()
+	print(agent_car)
 	if(traffic_system == null):
 		traffic_system = get_node("/root/TrafficManager").get_script()
 	
@@ -50,6 +55,7 @@ func _ready() -> void:
 	m_material.albedo_color = Color.GREEN
 	
 	get_node("/root/Node").add_child.call_deferred(destination_line)
+	destination_line.name = str("DestinationLine(", agent_ID, ")")
 
 func _process(_delta) -> void:
 	destination_line.mesh.clear_surfaces()
@@ -58,27 +64,24 @@ func _process(_delta) -> void:
 	destination_line.mesh.surface_add_vertex(local_destination)
 	destination_line.mesh.surface_end()
 	
-	if(agent_car.global_position.distance_to(local_destination) < 1.0 && traffic_system != null):
+	if(agent_car.global_position.distance_to(local_destination) < 1.0):
 		local_destination = traffic_system.find_next_sqr(self)
 	
 	var vehicle_forward_vector : Vector3 = Vector3.FORWARD.rotated(Vector3.UP, agent_car.rotation.y)
 	var destination_vector : Vector3 = (agent_car.position - local_destination).normalized()
+	var dst : float = destination_vector.length()
 	var angle_diff = vehicle_forward_vector.signed_angle_to(destination_vector, Vector3.UP)
 	
-	if(agent_ID % 2 == 0):
-		_accelerate()
-		_turn_left()
-	
+	agent_car.set_speed(dst) # 10m -> 10km/h
 	
 	if(abs(angle_diff) > CRUISING_INTERVAL):
 		if(angle_diff < 0.0):
-			#print("_turn_left")
-			_turn_left()
-		if(angle_diff > 0.0):
-			#print("_turn_right")
 			_turn_right()
+		if(angle_diff > 0.0):
+			_turn_left()
 			
-	#if(randf() > 0.50):
-		#print("_accelerate")
-	
+	if(abs(angle_diff) > REVERSE_INTERVAL && dst < REVERSE_DST_CUTOFF):
+		_reverse()
+	else:
+		_accelerate()
 	

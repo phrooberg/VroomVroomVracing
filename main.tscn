@@ -6,7 +6,8 @@
 [ext_resource type="Script" uid="uid://dh8s1a70wlgvr" path="res://vehicles/gpsUI.gd" id="4_1bvp3"]
 [ext_resource type="Texture2D" uid="uid://yfwsu3t2kosl" path="res://traffic_manager/example_grid.png" id="4_lquwl"]
 [ext_resource type="Script" uid="uid://d0pc1ai8ve2w5" path="res://traffic_manager/traffic_manager.gd" id="5_7mycd"]
-[ext_resource type="PackedScene" uid="uid://cjufe6ntuvl7v" path="res://templates/npc_car_base.tscn" id="6_7mycd"]
+[ext_resource type="PackedScene" uid="uid://l8qytfadfwyk" path="res://templates/npc_car_template.tscn" id="6_272bh"]
+[ext_resource type="PackedScene" path="res://map_generation/exported/city_map.scn" id="8_5vw27"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_2f3fp"]
 size = Vector3(10000, 2, 10000)
@@ -57,18 +58,20 @@ transform = Transform3D(1, 0, 0, 0, -2.9802326e-08, 1, 0, -1, -2.9802326e-08, 88
 shadow_enabled = true
 
 [node name="PlayerCar" parent="." unique_id=340126786 instance=ExtResource("1_ig7tw")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, 69.31694, 0, 39.07836)
 script = ExtResource("2_h2yge")
 
 [node name="TrafficManager" type="Sprite3D" parent="." unique_id=475045895]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.012886047, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 512, 0.013, 256)
 pixel_size = 8.0
 axis = 1
 texture_filter = 0
 texture = ExtResource("4_lquwl")
 script = ExtResource("5_7mycd")
 base_texture = ExtResource("4_lquwl")
-test_car_tscn = ExtResource("6_7mycd")
-N_test_cars = 15
+test_car_tscn = ExtResource("6_272bh")
+N_test_cars = 1
+followed_car = 0
 N_maps = 10
 
 [node name="GpsUIContainer" type="VBoxContainer" parent="." unique_id=844024309]
@@ -111,3 +114,6 @@ mesh = SubResource("BoxMesh_nah7u")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FinishLine" unique_id=1848417315]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 13)
 shape = SubResource("BoxShape3D_john7")
+
+[node name="GeneratedMap" parent="." unique_id=554707695 instance=ExtResource("8_5vw27")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, 0)

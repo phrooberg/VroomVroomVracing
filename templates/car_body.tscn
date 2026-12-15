@@ -1,0 +1,146 @@
+[gd_scene format=3 uid="uid://bubesb15k8hlx"]
+
+[ext_resource type="Script" uid="uid://0daajn4ujsbx" path="res://vehicles/vehicle.gd" id="1_qddni"]
+[ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://vehicles/meshes/wheel.res" id="2_ukt2b"]
+[ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://vehicles/meshes/minivan.res" id="3_ekxub"]
+[ext_resource type="Script" uid="uid://bn6duo5tdckuf" path="res://vehicles/follow_camera.gd" id="4_6tkm8"]
+[ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://vehicles/blob_shadow.png" id="5_uqyux"]
+[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://vehicles/player_control.gd" id="6_w7ub8"]
+[ext_resource type="Script" uid="uid://bfihp5h1y1kky" path="res://vehicles/ui.gd" id="7_diuh6"]
+[ext_resource type="Script" uid="uid://c8dw8rqe2tmx3" path="res://vehicles/debug_ui.gd" id="8_2a58e"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_x74tc"]
+size = Vector3(0.954078, 1, 2.32662)
+
+[node name="CarBody" type="VehicleBody3D" unique_id=287325325 node_paths=PackedStringArray("front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel") groups=["car"]]
+mass = 1000.0
+center_of_mass_mode = 1
+script = ExtResource("1_qddni")
+front_left_wheel = NodePath("Wheel1")
+front_right_wheel = NodePath("Wheel3")
+rear_left_wheel = NodePath("Wheel2")
+rear_right_wheel = NodePath("Wheel4")
+
+[node name="Wheel1" type="VehicleWheel3D" parent="." unique_id=296458998]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.573678, 0.115169, 1.10416)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.3
+wheel_friction_slip = 2.2
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel1" type="MeshInstance3D" parent="Wheel1" unique_id=1502677915]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_ukt2b")
+
+[node name="Wheel2" type="VehicleWheel3D" parent="." unique_id=1427753224]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.573678, 0.115169, -0.783403)
+use_as_traction = true
+wheel_radius = 0.3
+wheel_friction_slip = 1.9
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel2" type="MeshInstance3D" parent="Wheel2" unique_id=1452162147]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_ukt2b")
+
+[node name="Wheel3" type="VehicleWheel3D" parent="." unique_id=225877272]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.573678, 0.115169, 1.10416)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.3
+wheel_friction_slip = 2.2
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel3" type="MeshInstance3D" parent="Wheel3" unique_id=1922068195]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_ukt2b")
+
+[node name="Wheel4" type="VehicleWheel3D" parent="." unique_id=362872805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.573678, 0.115169, -0.783403)
+use_as_traction = true
+wheel_radius = 0.3
+wheel_friction_slip = 1.9
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel4" type="MeshInstance3D" parent="Wheel4" unique_id=1702546270]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_ukt2b")
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=926005325]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("3_ekxub")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1870516588]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.588269, 0.0774262)
+shape = SubResource("BoxShape3D_x74tc")
+
+[node name="CameraBase" type="Node3D" parent="." unique_id=1790355525]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.97449, 0)
+
+[node name="Camera3D" type="Camera3D" parent="CameraBase" unique_id=353135489]
+transform = Transform3D(-1, 2.11495e-08, -8.48259e-08, 0, 0.970296, 0.241922, 8.74228e-08, 0.241922, -0.970296, 0, 2.032, -4.394)
+fov = 74.0
+near = 0.1
+script = ExtResource("4_6tkm8")
+
+[node name="BlobShadow" type="Decal" parent="." unique_id=1549066046]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.05)
+size = Vector3(1.6, 4, 3)
+texture_albedo = ExtResource("5_uqyux")
+upper_fade = 2.0
+lower_fade = 1.0
+cull_mask = 1048573
+
+[node name="InteriorCameraPosition" type="Marker3D" parent="." unique_id=1572366536]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0.9, 0.3)
+
+[node name="TopDownCameraPosition" type="Marker3D" parent="." unique_id=1875896170]
+transform = Transform3D(-1, 8.74228e-08, 0, 3.82137e-15, 4.37114e-08, 1, 8.74228e-08, 1, -4.37114e-08, 0.00169557, 15.7771, 0.0955178)
+
+[node name="PlayerControl" type="Node" parent="." unique_id=1965326736]
+script = ExtResource("6_w7ub8")
+
+[node name="SpeedometerUIContainer" type="HBoxContainer" parent="." unique_id=900045724]
+offset_left = 1010.0
+offset_top = 559.0
+offset_right = 1106.0
+offset_bottom = 607.0
+
+[node name="PanelContainer" type="PanelContainer" parent="SpeedometerUIContainer" unique_id=4837201]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="SpeedometerUIContainer/PanelContainer" unique_id=1507257939]
+unique_name_in_owner = true
+layout_mode = 2
+text = "SPEEDOMETER"
+horizontal_alignment = 1
+vertical_alignment = 1
+script = ExtResource("7_diuh6")
+
+[node name="DebugUIContainer" type="VBoxContainer" parent="." unique_id=1889714184]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="PanelContainer" type="PanelContainer" parent="DebugUIContainer" unique_id=1073683869]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="DebugUIContainer/PanelContainer" unique_id=257894688]
+layout_mode = 2
+text = "DEBUG UI
+"
+script = ExtResource("8_2a58e")
+
+[connection signal="accelerate" from="PlayerControl" to="." method="_on_player_control_accelerate"]
+[connection signal="reverse" from="PlayerControl" to="." method="_on_player_control_reverse"]
+[connection signal="turn_left" from="PlayerControl" to="." method="_on_player_control_turn_left"]
+[connection signal="turn_right" from="PlayerControl" to="." method="_on_player_control_turn_right"]

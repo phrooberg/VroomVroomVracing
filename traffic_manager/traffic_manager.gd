@@ -48,14 +48,14 @@ func set_dir_v(v : Vector2i, val: float):
 func vec_NAN(vec : Vector2) -> bool:
 	return (is_nan(vec.x) || is_nan(vec.y))
 
-var coord_offset_w : float = texture.get_width()/2.0 - 0.5
-var coord_offset_h : float = texture.get_height()/2.0 - 0.5
+#var coord_offset_w : float = texture.get_width()/2.0 - 0.5
+#var coord_offset_h : float = texture.get_height()/2.0 - 0.5
 
 func to_map_coords(vec : Vector3) -> Vector2i:
-	return Vector2i(floor(vec.x/pixel_size) + coord_offset_w, floor(vec.z/pixel_size) + coord_offset_h)
+	return Vector2i(floor(vec.x/pixel_size), floor(vec.z/pixel_size))
 	
 func to_world_coords(vec : Vector2i) -> Vector3:
-	return Vector3((vec.x - coord_offset_w)*pixel_size, 1.0, (vec.y - coord_offset_h)*pixel_size)
+	return Vector3((vec.x)*pixel_size, 1.0, (vec.y)*pixel_size)
 	
 
 
@@ -237,6 +237,7 @@ func register_agent_in_collision_map(agent : Node) -> bool:
 
 func find_next_sqr(agent : Node) -> Vector3:
 	var agent_sqr : Vector2i = to_map_coords(agent.agent_car.position)
+	print("World Position: ", agent.agent_car.position, " Map Position: ", agent_sqr)
 	var agent_lane_dir : Vector2 = get_dir_v(agent_sqr)
 	var nbr_sqr : Vector2i
 	var nbr_val : float = INF
@@ -265,6 +266,7 @@ func find_next_sqr(agent : Node) -> Vector3:
 		printerr("WARNING: ", agent.name, " -> destination: ", agent.destmap_ID, " cannot find a valid route.")
 		agent.destmap_ID = randi_range(0, N_maps-1)
 		
+	print("New Destination (World): ", to_map_coords(to_world_coords(candidate_sqr)), " (Map): ", candidate_sqr)
 	return to_world_coords(candidate_sqr)
 	
 # Called when the node enters the scene tree for the first time.
@@ -278,12 +280,12 @@ func _ready() -> void:
 	for n in range(0, N_test_cars):
 		var car : Node3D = test_car_tscn.instantiate()
 		var random_pos = find_random_destination()
-		if(n == 0):		car.position = to_world_coords(Vector2i(1,1))
+		if(n == 0):		car.position = to_world_coords(Vector2i(5,5))
 		else:			car.position = to_world_coords(random_pos)
 		
 		car.name = str("Car(", n, ")")
 		
-		var car_npc_controller : Node = car.get_child(0).get_child(-1)
+		var car_npc_controller : Node = car.get_child(-1)
 		car_npc_controller.destmap_ID = randi_range(0, N_maps-1)
 		car_npc_controller.traffic_system = self
 		car_npc_controller.agent_ID = n

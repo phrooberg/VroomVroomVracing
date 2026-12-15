@@ -33,8 +33,12 @@ extends VehicleBody3D
 @export var slip_angle = 0.0
 
 # NPC control: top speed
-@export	var top_speed_kmh = 70 # Actual top speed will be a tiny amount below this
+@export	var top_speed_kmh = 10 # Actual top speed will be a tiny amount below this
 @export	var top_speed_ms = top_speed_kmh / 3.6
+
+func set_speed(new_speed_kmh : float) -> void:
+	top_speed_kmh = new_speed_kmh
+	top_speed_ms = top_speed_kmh / 3.6
 
 func _ready() -> void:
 	front_left_wheel.wheel_friction_slip = 3.0
@@ -62,7 +66,7 @@ func _on_NPC_control_brake() -> void:
 
 func _on_NPC_control_accelerate() -> void:
 	engine_force = engine_force_value * (1/(exp((speed/top_speed_ms)**top_speed_ms)))
-	print(speed)
+	#print(speed)
 
 func _on_NPC_control_reverse() -> void:
 	if speed > 6.0:

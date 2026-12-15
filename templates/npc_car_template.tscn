@@ -1,0 +1,105 @@
+[gd_scene format=3 uid="uid://l8qytfadfwyk"]
+
+[ext_resource type="Script" uid="uid://bga0bwnvrpyx1" path="res://vehicles/NPC_vehicle.gd" id="1_s3mt7"]
+[ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://vehicles/meshes/wheel.res" id="2_41kws"]
+[ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://vehicles/meshes/minivan.res" id="3_nnfhk"]
+[ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://vehicles/blob_shadow.png" id="4_0lmdx"]
+[ext_resource type="Script" uid="uid://dvi3q618gaxug" path="res://vehicles/npc_control.gd" id="5_i62s6"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_x74tc"]
+size = Vector3(0.954078, 1, 2.32662)
+
+[node name="Body" type="VehicleBody3D" unique_id=1836014911 node_paths=PackedStringArray("front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel") groups=["car"]]
+mass = 1000.0
+center_of_mass_mode = 1
+script = ExtResource("1_s3mt7")
+front_left_wheel = NodePath("Wheel1")
+front_right_wheel = NodePath("Wheel3")
+rear_left_wheel = NodePath("Wheel2")
+rear_right_wheel = NodePath("Wheel4")
+
+[node name="Wheel1" type="VehicleWheel3D" parent="." unique_id=1077938641]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.573678, 0.115169, 1.10416)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.3
+wheel_friction_slip = 2.2
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel1" type="MeshInstance3D" parent="Wheel1" unique_id=1120527031]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_41kws")
+
+[node name="Wheel2" type="VehicleWheel3D" parent="." unique_id=305331472]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.573678, 0.115169, -0.783403)
+use_as_traction = true
+wheel_radius = 0.3
+wheel_friction_slip = 1.9
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel2" type="MeshInstance3D" parent="Wheel2" unique_id=1523979216]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_41kws")
+
+[node name="Wheel3" type="VehicleWheel3D" parent="." unique_id=445218934]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.573678, 0.115169, 1.10416)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.3
+wheel_friction_slip = 2.2
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel3" type="MeshInstance3D" parent="Wheel3" unique_id=1539249964]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_41kws")
+
+[node name="Wheel4" type="VehicleWheel3D" parent="." unique_id=1104435606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.573678, 0.115169, -0.783403)
+use_as_traction = true
+wheel_radius = 0.3
+wheel_friction_slip = 1.9
+suspension_stiffness = 40.0
+suspension_max_force = 16000.0
+
+[node name="Wheel4" type="MeshInstance3D" parent="Wheel4" unique_id=1844639751]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("2_41kws")
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=829881923]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("3_nnfhk")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1776133416]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.588269, 0.0774262)
+shape = SubResource("BoxShape3D_x74tc")
+
+[node name="BlobShadow" type="Decal" parent="." unique_id=1160362156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.05)
+size = Vector3(1.6, 4, 3)
+texture_albedo = ExtResource("4_0lmdx")
+upper_fade = 2.0
+lower_fade = 1.0
+cull_mask = 1048573
+
+[node name="InteriorCameraPosition" type="Marker3D" parent="." unique_id=85109700]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0, 0.9, 0.3)
+
+[node name="TopDownCameraPosition" type="Marker3D" parent="." unique_id=1214959677]
+transform = Transform3D(-1, 8.74228e-08, 0, 3.82137e-15, 4.37114e-08, 1, 8.74228e-08, 1, -4.37114e-08, 0.00169557, 15.7771, 0.0955178)
+
+[node name="NPCControl" type="Node" parent="." unique_id=274404252]
+script = ExtResource("5_i62s6")
+
+[connection signal="accelerate" from="NPCControl" to="." method="_on_NPC_control_accelerate"]
+[connection signal="brake" from="NPCControl" to="." method="_on_NPC_control_brake"]
+[connection signal="reverse" from="NPCControl" to="." method="_on_NPC_control_reverse"]
+[connection signal="turn_left" from="NPCControl" to="." method="_on_NPC_control_turn_left"]
+[connection signal="turn_right" from="NPCControl" to="." method="_on_NPC_control_turn_right"]
