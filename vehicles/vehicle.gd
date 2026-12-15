@@ -56,9 +56,6 @@ func _physics_process(delta: float) -> void:
 	var lower_gear_force = (sin(clampf(speed / 30, 0, 2*PI) + (2 - (gear - 1))) / (gear - 1))
 	var current_gear_force = (sin(clampf(speed / 30, 0, 2*PI) + (2 - gear)) / gear)
 	var higher_gear_force = (sin(clampf(speed / 30, 0, 2*PI) + (2 - (gear + 1))) / (gear + 1))
-	print(lower_gear_force)
-	print(current_gear_force)
-	print(higher_gear_force)
 	
 	if higher_gear_force > current_gear_force: #Shift up
 		gear += 1
