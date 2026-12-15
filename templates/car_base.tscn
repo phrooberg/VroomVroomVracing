@@ -1,13 +1,13 @@
 [gd_scene format=3 uid="uid://cit5kj8rbqphf"]
 
-[ext_resource type="Script" uid="uid://0daajn4ujsbx" path="res://map_generation_car_integration/vehicles/vehicle.gd" id="1_r806m"]
-[ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://map_generation_car_integration/vehicles/meshes/wheel.res" id="2_3cqaw"]
-[ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://map_generation_car_integration/vehicles/meshes/minivan.res" id="3_cqia8"]
-[ext_resource type="Script" uid="uid://bn6duo5tdckuf" path="res://map_generation_car_integration/vehicles/follow_camera.gd" id="4_6igu8"]
-[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://map_generation_car_integration/vehicles/player_control.gd" id="6_ssg56"]
-[ext_resource type="Script" uid="uid://bfihp5h1y1kky" path="res://map_generation_car_integration/vehicles/ui.gd" id="7_2038t"]
-[ext_resource type="Script" uid="uid://c8dw8rqe2tmx3" path="res://map_generation_car_integration/vehicles/debug_ui.gd" id="8_smfkm"]
-[ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://map_generation_car_integration/vehicles/blob_shadow.png" id="11_3ryw5"]
+[ext_resource type="Script" uid="uid://0daajn4ujsbx" path="res://vehicles/vehicle.gd" id="1_r806m"]
+[ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://vehicles/meshes/wheel.res" id="2_3cqaw"]
+[ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://vehicles/meshes/minivan.res" id="3_cqia8"]
+[ext_resource type="Script" uid="uid://bn6duo5tdckuf" path="res://vehicles/follow_camera.gd" id="4_6igu8"]
+[ext_resource type="Script" uid="uid://q0hrnliru16d" path="res://vehicles/player_control.gd" id="6_ssg56"]
+[ext_resource type="Script" uid="uid://bfihp5h1y1kky" path="res://vehicles/ui.gd" id="7_2038t"]
+[ext_resource type="Script" uid="uid://c8dw8rqe2tmx3" path="res://vehicles/debug_ui.gd" id="8_smfkm"]
+[ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://vehicles/blob_shadow.png" id="11_3ryw5"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_x74tc"]
 size = Vector3(0.954078, 1, 2.32662)
@@ -113,16 +113,16 @@ transform = Transform3D(-1, 8.74228e-08, 0, 3.82137e-15, 4.37114e-08, 1, 8.74228
 [node name="PlayerControl" type="Node" parent="CarBody" unique_id=394579338]
 script = ExtResource("6_ssg56")
 
-[node name="HBoxContainer" type="HBoxContainer" parent="CarBody" unique_id=1683187884]
+[node name="SpeedometerUIContainer" type="HBoxContainer" parent="CarBody" unique_id=1683187884]
 offset_left = 1010.0
 offset_top = 559.0
 offset_right = 1106.0
 offset_bottom = 607.0
 
-[node name="PanelContainer" type="PanelContainer" parent="CarBody/HBoxContainer" unique_id=182318997]
+[node name="PanelContainer" type="PanelContainer" parent="CarBody/SpeedometerUIContainer" unique_id=182318997]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CarBody/HBoxContainer/PanelContainer" unique_id=1974547478]
+[node name="Label" type="Label" parent="CarBody/SpeedometerUIContainer/PanelContainer" unique_id=1974547478]
 unique_name_in_owner = true
 layout_mode = 2
 text = "SPEEDOMETER"
@@ -130,14 +130,14 @@ horizontal_alignment = 1
 vertical_alignment = 1
 script = ExtResource("7_2038t")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CarBody" unique_id=1528824130]
+[node name="DebugUIContainer" type="VBoxContainer" parent="CarBody" unique_id=1528824130]
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="PanelContainer" type="PanelContainer" parent="CarBody/VBoxContainer" unique_id=462981883]
+[node name="PanelContainer" type="PanelContainer" parent="CarBody/DebugUIContainer" unique_id=462981883]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CarBody/VBoxContainer/PanelContainer" unique_id=1860925380]
+[node name="Label" type="Label" parent="CarBody/DebugUIContainer/PanelContainer" unique_id=1860925380]
 layout_mode = 2
 text = "DEBUG UI
 "
