@@ -100,3 +100,8 @@ transform = Transform3D(-1, 8.74228e-08, 0, 3.82137e-15, 4.37114e-08, 1, 8.74228
 
 [node name="NPCControl" type="Node" parent="Body" unique_id=1467485623]
 script = ExtResource("1_bdwxn")
+
+[connection signal="accelerate" from="Body/NPCControl" to="Body" method="_on_player_control_accelerate"]
+[connection signal="reverse" from="Body/NPCControl" to="Body" method="_on_player_control_reverse"]
+[connection signal="turn_left" from="Body/NPCControl" to="Body" method="_on_player_control_turn_left"]
+[connection signal="turn_right" from="Body/NPCControl" to="Body" method="_on_player_control_turn_right"]

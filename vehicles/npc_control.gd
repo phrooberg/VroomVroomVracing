@@ -62,6 +62,11 @@ func _process(_delta) -> void:
 	var destination_vector : Vector3 = (agent_car.position - local_destination).normalized()
 	var angle_diff = vehicle_forward_vector.signed_angle_to(destination_vector, Vector3.UP)
 	
+	if(agent_ID % 2 == 0):
+		_accelerate()
+		_turn_left()
+	
+	
 	if(abs(angle_diff) > CRUISING_INTERVAL):
 		if(angle_diff < 0.0):
 			#print("_turn_left")
@@ -70,7 +75,6 @@ func _process(_delta) -> void:
 			#print("_turn_right")
 			_turn_right()
 			
-	_accelerate()
 	#if(randf() > 0.50):
 		#print("_accelerate")
 	
