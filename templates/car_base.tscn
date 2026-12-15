@@ -113,16 +113,16 @@ transform = Transform3D(-1, 8.74228e-08, 0, 3.82137e-15, 4.37114e-08, 1, 8.74228
 [node name="PlayerControl" type="Node" parent="CarBody" unique_id=394579338]
 script = ExtResource("6_ssg56")
 
-[node name="HBoxContainer" type="HBoxContainer" parent="CarBody" unique_id=1683187884]
+[node name="SpeedometerUIContainer" type="HBoxContainer" parent="CarBody" unique_id=1683187884]
 offset_left = 1010.0
 offset_top = 559.0
 offset_right = 1106.0
 offset_bottom = 607.0
 
-[node name="PanelContainer" type="PanelContainer" parent="CarBody/HBoxContainer" unique_id=182318997]
+[node name="PanelContainer" type="PanelContainer" parent="CarBody/SpeedometerUIContainer" unique_id=182318997]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CarBody/HBoxContainer/PanelContainer" unique_id=1974547478]
+[node name="Label" type="Label" parent="CarBody/SpeedometerUIContainer/PanelContainer" unique_id=1974547478]
 unique_name_in_owner = true
 layout_mode = 2
 text = "SPEEDOMETER"
@@ -130,14 +130,14 @@ horizontal_alignment = 1
 vertical_alignment = 1
 script = ExtResource("7_2038t")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CarBody" unique_id=1528824130]
+[node name="DebugUIContainer" type="VBoxContainer" parent="CarBody" unique_id=1528824130]
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="PanelContainer" type="PanelContainer" parent="CarBody/VBoxContainer" unique_id=462981883]
+[node name="PanelContainer" type="PanelContainer" parent="CarBody/DebugUIContainer" unique_id=462981883]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CarBody/VBoxContainer/PanelContainer" unique_id=1860925380]
+[node name="Label" type="Label" parent="CarBody/DebugUIContainer/PanelContainer" unique_id=1860925380]
 layout_mode = 2
 text = "DEBUG UI
 "

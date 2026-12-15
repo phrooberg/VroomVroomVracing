@@ -6,12 +6,15 @@
 [ext_resource type="Texture2D" uid="uid://yfwsu3t2kosl" path="res://traffic_manager/example_grid.png" id="4_lquwl"]
 [ext_resource type="Script" uid="uid://d0pc1ai8ve2w5" path="res://traffic_manager/traffic_manager.gd" id="5_7mycd"]
 [ext_resource type="PackedScene" uid="uid://cjufe6ntuvl7v" path="res://templates/npc_car_base.tscn" id="6_7mycd"]
+[ext_resource type="Script" uid="uid://dh8s1a70wlgvr" path="res://vehicles/gpsUI.gd" id="4_1bvp3"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_2f3fp"]
 size = Vector3(10000, 2, 10000)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1bvp3"]
 albedo_texture = ExtResource("1_h2yge")
+uv1_scale = Vector3(1000, 1000, 1000)
+texture_filter = 4
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_272bh"]
 uv1_triplanar = true
@@ -25,6 +28,17 @@ distance_fade_max_distance = 200.0
 lightmap_size_hint = Vector2i(100004, 50026)
 material = SubResource("StandardMaterial3D_272bh")
 size = Vector3(10000, 2, 10000)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h2yge"]
+albedo_texture = ExtResource("1_h2yge")
+uv1_scale = Vector3(40, 2, 1)
+texture_filter = 4
+
+[sub_resource type="BoxMesh" id="BoxMesh_nah7u"]
+size = Vector3(20, 1, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_john7"]
+size = Vector3(20, 10, 1)
 
 [node name="Node" type="Node" unique_id=1200938433]
 
@@ -56,3 +70,43 @@ base_texture = ExtResource("4_lquwl")
 test_car_tscn = ExtResource("6_7mycd")
 N_test_cars = 15
 N_maps = 10
+[node name="GpsUIContainer" type="VBoxContainer" parent="." unique_id=844024309]
+anchors_preset = -1
+anchor_left = 0.17400001
+anchor_top = 0.022000002
+anchor_right = 0.82100004
+anchor_bottom = 0.063
+offset_left = -0.4480133
+offset_top = -0.25600147
+offset_right = 0.20794678
+offset_bottom = 0.17599869
+
+[node name="PanelContainer" type="PanelContainer" parent="GpsUIContainer" unique_id=1937047726]
+layout_mode = 2
+
+[node name="ReferenceRect" type="ReferenceRect" parent="GpsUIContainer/PanelContainer" unique_id=2048190593]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+border_color = Color(0.24115604, 0.24115604, 0.24115604, 1)
+editor_only = false
+
+[node name="Indicator" type="TextureRect" parent="GpsUIContainer/PanelContainer/ReferenceRect" unique_id=1598300770]
+layout_mode = 0
+offset_left = 360.0
+offset_top = 2.0
+offset_right = 371.0
+offset_bottom = 18.0
+texture = ExtResource("1_h2yge")
+script = ExtResource("4_1bvp3")
+
+[node name="FinishLine" type="Area3D" parent="." unique_id=1098995011]
+
+[node name="Stripe" type="MeshInstance3D" parent="FinishLine" unique_id=1019332330]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 13)
+material_override = SubResource("StandardMaterial3D_h2yge")
+transparency = 0.15
+mesh = SubResource("BoxMesh_nah7u")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FinishLine" unique_id=1848417315]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 13)
+shape = SubResource("BoxShape3D_john7")
