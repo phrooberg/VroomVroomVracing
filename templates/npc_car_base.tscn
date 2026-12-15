@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cjufe6ntuvl7v"]
 
+[ext_resource type="Script" uid="uid://bga0bwnvrpyx1" path="res://vehicles/NPC_vehicle.gd" id="1_415rs"]
 [ext_resource type="Script" uid="uid://dvi3q618gaxug" path="res://vehicles/npc_control.gd" id="1_bdwxn"]
-[ext_resource type="Script" uid="uid://0daajn4ujsbx" path="res://vehicles/vehicle.gd" id="1_pjftp"]
 [ext_resource type="ArrayMesh" uid="uid://bqrwin8ccgptt" path="res://vehicles/meshes/wheel.res" id="2_1xtk6"]
 [ext_resource type="ArrayMesh" uid="uid://b2xi556mwp7ue" path="res://vehicles/meshes/minivan.res" id="3_3yogh"]
 [ext_resource type="Texture2D" uid="uid://ctxeaj4fmhjt6" path="res://vehicles/blob_shadow.png" id="5_l32d5"]
@@ -15,7 +15,7 @@ size = Vector3(0.954078, 1, 2.32662)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.00169557, 0.222867, -0.0955184)
 mass = 1000.0
 center_of_mass_mode = 1
-script = ExtResource("1_pjftp")
+script = ExtResource("1_415rs")
 front_left_wheel = NodePath("Wheel1")
 front_right_wheel = NodePath("Wheel3")
 rear_left_wheel = NodePath("Wheel2")
