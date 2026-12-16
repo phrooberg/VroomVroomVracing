@@ -5,6 +5,8 @@ extends Node3D
 ## Rules:
 ##   - black (or very dark / transparent) = building
 ##   - anything else = road (white or any colour, e.g. traffic lane colours)
+## Roads get raised sidewalks and a setback before the buildings, and some
+## plots are left empty as grass open spaces (see "Sidewalks and open spaces").
 ## The top of the image is north, which is -Z in Godot.
 ##
 ## The game uses one city map (maps/City.png, 1254 x 1254 px). It is scaled
@@ -51,6 +53,26 @@ signal map_generated
 ## Physics layers of the invisible walls around the map.
 @export_flags_3d_physics var wall_collision_layer := 1
 @export_flags_3d_physics var wall_collision_mask := 1
+## Physics layers of the raised sidewalks (kerbs).
+@export_flags_3d_physics var sidewalk_collision_layer := 1
+@export_flags_3d_physics var sidewalk_collision_mask := 1
+
+@export_group("Sidewalks and open spaces")
+## Build sidewalks and leave a setback between roads and buildings. Off = the
+## buildings stand right at the road edge, as in earlier versions.
+@export var enable_sidewalks := true
+## Width of a sidewalk in metres (at most one tile). The rest of the first
+## tile next to the road is left as open ground (the setback).
+@export var sidewalk_width := 2.0
+## Height of the sidewalk kerb in metres.
+@export var sidewalk_height := 0.15
+## How many tiles lie between a road and the nearest building. The sidewalk is
+## on the road side of the first of these tiles. Blocks too small to keep a
+## building behind this setback get no sidewalk and are left as they were.
+@export_range(1, 4) var building_setback_tiles := 1
+## Share of building plots that get a building (0 to 1). The other plots are
+## left empty as grass open spaces. 1 = every plot is built on.
+@export_range(0.0, 1.0) var building_density := 0.85
 
 const CITY_MAP_PATH := "res://map_generation/maps/City.png"
 ## Version of the metadata stored on the GeneratedMap node (see README).
@@ -58,6 +80,8 @@ const MAP_DATA_VERSION := 1
 const ROAD_COLOR := Color(0.22, 0.22, 0.24)
 const GROUND_COLOR := Color(0.45, 0.45, 0.42)
 const BUILDING_COLOR := Color(0.62, 0.6, 0.57)
+const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68)
+const GRASS_COLOR := Color(0.36, 0.5, 0.3)
 const CORNER_NONE := 0
 const CORNER_NE := 1  # building tile with road to the north and east
 const CORNER_SE := 2
@@ -80,6 +104,15 @@ var used_pixels_per_tile := 1
 var diagonal_corners := PackedByteArray()
 ## The seed actually used for the current map (useful when map_seed is 0).
 var used_seed := 0
+## 1 = setback tile between a road and the buildings (holds the sidewalk),
+## 0 = anything else. Index y * width + x. All 0 when sidewalks are off.
+var setback_tiles := PackedByteArray()
+## 1 = a building may stand on this tile (not road, not setback). Index y * width + x.
+var building_tiles := PackedByteArray()
+## Number of sidewalk pieces (straight runs, corners and diagonal strips).
+var sidewalk_piece_count := 0
+## Number of plots left empty as open space.
+var open_plot_count := 0
 
 var _built: Node3D
 
@@ -227,8 +260,15 @@ func _build(img: Image) -> void:
 		rng.randomize()
 	used_seed = rng.seed
 
+	diagonal_corners = _find_diagonal_corners(road)
+	setback_tiles = _find_setback_tiles()
+	building_tiles.resize(width * height)
+	for i in width * height:
+		building_tiles[i] = 1 if road[i] == 0 and setback_tiles[i] == 0 else 0
+
 	_build_ground()
 	_build_roads()
+	_build_sidewalks()
 	_build_buildings(rng)
 	_build_walls()
 	_store_metadata()
@@ -396,6 +436,148 @@ func _build_roads() -> void:
 	_built.add_child(mmi)
 
 
+## Raised sidewalks on the setback tiles, along every road edge: one long box
+## per straight run of tiles, a small square at outer block corners, and a 45°
+## strip on the building half of each diagonal road tile. All pieces of one
+## shape share one MultiMesh, and they collide on the Sidewalks body, so cars
+## bump into the kerb. Nothing is built outside the setback tiles, so the
+## sidewalks never cover road.
+func _build_sidewalks() -> void:
+	sidewalk_piece_count = 0
+	if not enable_sidewalks:
+		return
+	var w := clampf(sidewalk_width, 0.1, tile_size)
+	var h := maxf(0.01, sidewalk_height)
+
+	# Straight pieces as rectangles in metres (x east, y = z south).
+	var rects: Array[Rect2] = []
+	var t := tile_size
+	# North and south road edges: runs along x.
+	for side in [Vector2i(0, -1), Vector2i(0, 1)]:
+		for y in height:
+			var x := 0
+			while x < width:
+				if not _needs_strip(x, y, side):
+					x += 1
+					continue
+				var run := 1
+				while x + run < width and _needs_strip(x + run, y, side):
+					run += 1
+				var z0 := y * t if side.y < 0 else (y + 1) * t - w
+				rects.append(Rect2(x * t, z0, run * t, w))
+				x += run
+	# West and east road edges: runs along y.
+	for side in [Vector2i(-1, 0), Vector2i(1, 0)]:
+		for x in width:
+			var y := 0
+			while y < height:
+				if not _needs_strip(x, y, side):
+					y += 1
+					continue
+				var run := 1
+				while y + run < height and _needs_strip(x, y + run, side):
+					run += 1
+				var x0 := x * t if side.x < 0 else (x + 1) * t - w
+				rects.append(Rect2(x0, y * t, w, run * t))
+				y += run
+	# Outer block corners: the road only touches the tile's corner. Skipped next
+	# to a diagonal road tile, whose 45° strip already reaches that corner.
+	for y in height:
+		for x in width:
+			var idx := y * width + x
+			if setback_tiles[idx] == 0 or diagonal_corners[idx] != CORNER_NONE:
+				continue
+			for dy in [-1, 1]:
+				for dx in [-1, 1]:
+					var a := Vector2i(x + dx, y)
+					var b := Vector2i(x, y + dy)
+					if not is_road(Vector2i(x + dx, y + dy)) or is_road(a) or is_road(b):
+						continue
+					if _diagonal_at(a) != CORNER_NONE or _diagonal_at(b) != CORNER_NONE:
+						continue
+					var x0 := x * t if dx < 0 else (x + 1) * t - w
+					var z0 := y * t if dy < 0 else (y + 1) * t - w
+					rects.append(Rect2(x0, z0, w, w))
+
+	var body := StaticBody3D.new()
+	body.name = "Sidewalks"
+	body.collision_layer = sidewalk_collision_layer
+	body.collision_mask = sidewalk_collision_mask
+	_built.add_child(body)
+	var mat := _make_material(SIDEWALK_COLOR)
+	mat.roughness = 0.8
+
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	box.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = box
+	mm.instance_count = rects.size()
+	for i in rects.size():
+		var r := rects[i]
+		var size := Vector3(r.size.x, h, r.size.y)
+		var center := Vector3(r.position.x + r.size.x * 0.5, h * 0.5, r.position.y + r.size.y * 0.5)
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), center))
+		_add_box_collider(body, center, size)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "SidewalkMeshes"
+	mmi.multimesh = mm
+	body.add_child(mmi)
+	sidewalk_piece_count = rects.size()
+
+	# 45° strips on diagonal road tiles: a band of width w along the cut, on
+	# the half that is not road. Each band is a parallelogram that reaches a
+	# little into the next setback tiles, so the bands of one diagonal join up
+	# into a straight strip without notches.
+	# Right-angle corner of the non-road half for each type.
+	var inner := {CORNER_NE: Vector2(0, 1), CORNER_SE: Vector2(0, 0),
+			CORNER_SW: Vector2(1, 0), CORNER_NW: Vector2(1, 1)}
+	var cells := _cells_by_corner(diagonal_corners)
+	for type in [CORNER_NE, CORNER_SE, CORNER_SW, CORNER_NW]:
+		var list: Array[Vector2i] = []
+		for c in cells[type]:
+			if setback_tiles[c.y * width + c.x] == 1:
+				list.append(c)
+		if list.is_empty():
+			continue
+		var c_in: Vector2 = inner[type]
+		# The cut runs between the two other tile corners of the half.
+		var ends: Array[Vector2] = []
+		for v in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			if v != c_in and v != Vector2.ONE - c_in:
+				ends.append(v)
+		# Offset across the cut, in tile units, at most up to the far corner.
+		var across := c_in - (ends[0] + ends[1]) * 0.5
+		var offset := across.normalized() * minf(w / t, across.length())
+		var poly := PackedVector2Array([ends[0], ends[1], ends[1] + offset, ends[0] + offset])
+		var strip_mm := MultiMesh.new()
+		strip_mm.transform_format = MultiMesh.TRANSFORM_3D
+		strip_mm.mesh = _make_wedge_mesh(poly, mat)
+		strip_mm.instance_count = list.size()
+		for i in list.size():
+			var corner := Vector3(list[i].x * t, 0.0, list[i].y * t)
+			strip_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(t, h, t)), corner))
+			_add_prism_collider(body, corner, poly, h)
+		var strip_mi := MultiMeshInstance3D.new()
+		strip_mi.name = "DiagonalSidewalks%d" % type
+		strip_mi.multimesh = strip_mm
+		body.add_child(strip_mi)
+		sidewalk_piece_count += list.size()
+
+
+## True when setback tile (x, y) needs a straight sidewalk on its side facing
+## `side` (a road tile next to it). Diagonal road tiles get a 45° strip instead.
+func _needs_strip(x: int, y: int, side: Vector2i) -> bool:
+	var idx := y * width + x
+	return setback_tiles[idx] == 1 and diagonal_corners[idx] == CORNER_NONE \
+			and is_road(Vector2i(x, y) + side)
+
+
+func _diagonal_at(cell: Vector2i) -> int:
+	return diagonal_corners[cell.y * width + cell.x] if is_inside(cell) else CORNER_NONE
+
+
 ## Road tint for a road tile (grey, or a light tint of its colour in the PNG).
 func _road_tile_color(x: int, y: int) -> Color:
 	var px := tile_image.get_pixel(x, y)
@@ -410,17 +592,20 @@ func _road_tile_color(x: int, y: int) -> Color:
 ## edge. Returns CORNER_* per tile (0 = not cut).
 ## A tile is only cut when the next tile along the same diagonal is cut too, so
 ## ordinary block corners at crossings stay square.
-func _find_diagonal_corners() -> PackedByteArray:
+## `open` is 1 for tiles that are not solid: the road grid gives the diagonal
+## road edges, the "not a building tile" grid gives the matching building walls
+## behind a sidewalk setback.
+func _find_diagonal_corners(open: PackedByteArray) -> PackedByteArray:
 	var raw := PackedByteArray()
 	raw.resize(width * height)
 	for y in height:
 		for x in width:
-			if road[y * width + x] == 1:
+			if open[y * width + x] == 1:
 				continue
-			var n := is_road(Vector2i(x, y - 1))
-			var s := is_road(Vector2i(x, y + 1))
-			var e := is_road(Vector2i(x + 1, y))
-			var w := is_road(Vector2i(x - 1, y))
+			var n := _is_open(open, x, y - 1)
+			var s := _is_open(open, x, y + 1)
+			var e := _is_open(open, x + 1, y)
+			var w := _is_open(open, x - 1, y)
 			var type := CORNER_NONE
 			if n and e and not s and not w:
 				type = CORNER_NE
@@ -448,10 +633,79 @@ func _find_diagonal_corners() -> PackedByteArray:
 	return corners
 
 
+## Outside the map counts as not open, like is_road().
+func _is_open(open: PackedByteArray, x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < width and y < height and open[y * width + x] == 1
+
+
+## Marks the setback tiles: non-road tiles within building_setback_tiles tiles
+## of a road (diagonal neighbours count). A block (a group of touching non-road
+## tiles) only gets a setback when some of it is further from the road than
+## that, so there is still room for a building; smaller blocks, such as thin
+## strips between lanes, are left unchanged.
+func _find_setback_tiles() -> PackedByteArray:
+	var zone := PackedByteArray()
+	zone.resize(width * height)
+	if not enable_sidewalks:
+		return zone
+	var depth := maxi(1, building_setback_tiles)
+
+	# Distance to the nearest road tile, counted in steps to any of the 8
+	# neighbours, up to depth + 1 ("far").
+	var dist := PackedInt32Array()
+	dist.resize(width * height)
+	dist.fill(depth + 1)
+	var frontier: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			if road[y * width + x] == 1:
+				dist[y * width + x] = 0
+				frontier.append(Vector2i(x, y))
+	for d in range(1, depth + 1):
+		var next: Array[Vector2i] = []
+		for c in frontier:
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var n := c + Vector2i(dx, dy)
+					if is_inside(n) and dist[n.y * width + n.x] > d:
+						dist[n.y * width + n.x] = d
+						next.append(n)
+		frontier = next
+
+	# Flood fill each block; keep its setback only if it has a "far" tile.
+	var seen := PackedByteArray()
+	seen.resize(width * height)
+	for start in width * height:
+		if road[start] == 1 or seen[start] == 1:
+			continue
+		var block: Array[Vector2i] = []
+		var stack: Array[Vector2i] = [Vector2i(start % width, floori(float(start) / width))]
+		seen[start] = 1
+		var has_room := false
+		while not stack.is_empty():
+			var c: Vector2i = stack.pop_back()
+			block.append(c)
+			if dist[c.y * width + c.x] > depth:
+				has_room = true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var n := c + Vector2i(dx, dy)
+					if is_inside(n) and road[n.y * width + n.x] == 0 and seen[n.y * width + n.x] == 0:
+						seen[n.y * width + n.x] = 1
+						stack.append(n)
+		if has_room:
+			for c in block:
+				if dist[c.y * width + c.x] <= depth:
+					zone[c.y * width + c.x] = 1
+	return zone
+
+
 ## Buildings. The map is divided into plots of max_building_tiles x
 ## max_building_tiles tiles. Each plot is one building with one height: its
 ## building tiles are merged into as few boxes as possible, and tiles on a
-## diagonal road edge become half-tile wedges.
+## diagonal edge become half-tile wedges. Only building_tiles are used, so
+## buildings never stand on roads, sidewalks or setbacks. Plots left empty by
+## building_density become grass instead (no building, no collider).
 func _build_buildings(rng: RandomNumberGenerator) -> void:
 	var plot := maxi(1, max_building_tiles)
 	var plots_x := ceili(float(width) / plot)
@@ -462,15 +716,30 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 		plot_height.append(rng.randf_range(building_min_height, building_max_height))
 		plot_shade.append(rng.randf_range(0.8, 1.1))
 
-	var corners := _find_diagonal_corners()
-	diagonal_corners = corners
+	# Empty plots use their own random numbers, so heights and shades stay the
+	# same as before for a given seed.
+	var open_rng := RandomNumberGenerator.new()
+	open_rng.seed = used_seed + 7919
+	var plot_open := PackedByteArray()
+	for i in plots_x * plots_y:
+		plot_open.append(1 if open_rng.randf() > building_density else 0)
+
+	var not_building := PackedByteArray()
+	not_building.resize(width * height)
+	for i in width * height:
+		not_building[i] = 1 - building_tiles[i]
+	# Same as diagonal_corners when sidewalks are off; with a setback these are
+	# the 45° building walls behind the diagonal sidewalks.
+	var corners := _find_diagonal_corners(not_building)
 	var used := PackedByteArray()
 	used.resize(width * height)
 	var rects: Array[Rect2i] = []
+	var open_rects: Array[Rect2i] = []
+	var open_plots_seen := {}
 	for y in height:
 		for x in width:
 			var idx := y * width + x
-			if road[idx] == 1 or used[idx] == 1 or corners[idx] != CORNER_NONE:
+			if building_tiles[idx] == 0 or used[idx] == 1 or corners[idx] != CORNER_NONE:
 				continue
 			# Stay inside this tile's plot.
 			var end_x := mini(width, (floori(float(x) / plot) + 1) * plot)
@@ -491,7 +760,12 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 			for dy in h:
 				for dx in w:
 					used[(y + dy) * width + x + dx] = 1
-			rects.append(Rect2i(x, y, w, h))
+			var p := floori(float(y) / plot) * plots_x + floori(float(x) / plot)
+			if plot_open[p] == 1:
+				open_rects.append(Rect2i(x, y, w, h))
+				open_plots_seen[p] = true
+			else:
+				rects.append(Rect2i(x, y, w, h))
 
 	var body := StaticBody3D.new()
 	body.name = "Buildings"
@@ -528,7 +802,27 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 	mmi.multimesh = mm
 	body.add_child(mmi)
 
-	_build_diagonal_edges(body, corners, plot, plots_x, plot_height, plot_shade)
+	# Open spaces: flat grass on the building tiles of empty plots.
+	var grass := PlaneMesh.new()
+	grass.size = Vector2.ONE
+	grass.material = _make_material(GRASS_COLOR)
+	var grass_mm := MultiMesh.new()
+	grass_mm.transform_format = MultiMesh.TRANSFORM_3D
+	grass_mm.mesh = grass
+	grass_mm.instance_count = open_rects.size()
+	for i in open_rects.size():
+		var r := open_rects[i]
+		var center := Vector3((r.position.x + r.size.x * 0.5) * tile_size, 0.005,
+				(r.position.y + r.size.y * 0.5) * tile_size)
+		grass_mm.set_instance_transform(i, Transform3D(
+				Basis.from_scale(Vector3(r.size.x * tile_size, 1.0, r.size.y * tile_size)), center))
+	var grass_mi := MultiMeshInstance3D.new()
+	grass_mi.name = "OpenSpaces"
+	grass_mi.multimesh = grass_mm
+	_built.add_child(grass_mi)
+
+	_build_diagonal_edges(body, corners, plot, plots_x, plot_height, plot_shade, plot_open, open_plots_seen)
+	open_plot_count = open_plots_seen.size()
 
 
 func _shaded(shade: float) -> Color:
@@ -536,13 +830,17 @@ func _shaded(shade: float) -> Color:
 
 
 func _free_building_tile(idx: int, used: PackedByteArray, corners: PackedByteArray) -> bool:
-	return road[idx] == 0 and used[idx] == 0 and corners[idx] == CORNER_NONE
+	return building_tiles[idx] == 1 and used[idx] == 0 and corners[idx] == CORNER_NONE
 
 
-## Half-tile wedges for building tiles on a diagonal road, plus a road-coloured
-## triangle on the other half of the tile.
+## Road-coloured triangles on the road half of every diagonal road tile
+## (diagonal_corners), and half-tile building wedges on the tiles in `corners`.
+## Without sidewalks both are the same tiles. With sidewalks the wedges are one
+## setback further in, and the other half of a wedge tile is plain ground.
+## Wedges in empty plots become grass triangles.
 func _build_diagonal_edges(body: StaticBody3D, corners: PackedByteArray, plot: int,
-		plots_x: int, plot_height: PackedFloat32Array, plot_shade: PackedFloat32Array) -> void:
+		plots_x: int, plot_height: PackedFloat32Array, plot_shade: PackedFloat32Array,
+		plot_open: PackedByteArray, open_plots_seen: Dictionary) -> void:
 	# Triangles in tile coordinates (0..1, x east, y south).
 	var tri_sw := PackedVector2Array([Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)])
 	var tri_nw := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)])
@@ -555,63 +853,105 @@ func _build_diagonal_edges(body: StaticBody3D, corners: PackedByteArray, plot: i
 	var road_dir := {CORNER_NE: Vector2i(1, 0), CORNER_SE: Vector2i(1, 0),
 			CORNER_SW: Vector2i(-1, 0), CORNER_NW: Vector2i(-1, 0)}
 
+	var road_cells := _cells_by_corner(diagonal_corners)
+	var wedge_cells := _cells_by_corner(corners)
+	var building_mat := _make_material(Color.WHITE, true)
+	var road_mat := _make_material(Color.WHITE, true)
+	var grass_mat := _make_material(GRASS_COLOR)
+	for type in [CORNER_NE, CORNER_SE, CORNER_SW, CORNER_NW]:
+		# Road halves.
+		var road_list: Array[Vector2i] = road_cells[type]
+		if not road_list.is_empty():
+			var road_mm := MultiMesh.new()
+			road_mm.transform_format = MultiMesh.TRANSFORM_3D
+			road_mm.use_colors = true
+			road_mm.mesh = _make_triangle_mesh(road_tri[type], road_mat)
+			road_mm.instance_count = road_list.size()
+			for i in road_list.size():
+				var c := road_list[i]
+				var corner := Vector3(c.x * tile_size, 0.0, c.y * tile_size)
+				road_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, 1.0, tile_size)), corner + Vector3.UP * 0.01))
+				road_mm.set_instance_color(i, _road_tile_color(c.x + road_dir[type].x, c.y + road_dir[type].y))
+			var road_mi := MultiMeshInstance3D.new()
+			road_mi.name = "DiagonalRoad%d" % type
+			road_mi.multimesh = road_mm
+			_built.add_child(road_mi)
+
+		# Building halves, split into built plots and empty (grass) plots.
+		var built: Array[Vector2i] = []
+		var open: Array[Vector2i] = []
+		for c in wedge_cells[type]:
+			var p := floori(float(c.y) / plot) * plots_x + floori(float(c.x) / plot)
+			if plot_open[p] == 1:
+				open.append(c)
+				open_plots_seen[p] = true
+			else:
+				built.append(c)
+
+		if not built.is_empty():
+			var wedge_mm := MultiMesh.new()
+			wedge_mm.transform_format = MultiMesh.TRANSFORM_3D
+			wedge_mm.use_colors = true
+			wedge_mm.mesh = _make_wedge_mesh(building_tri[type], building_mat)
+			wedge_mm.instance_count = built.size()
+			for i in built.size():
+				var c := built[i]
+				var p := floori(float(c.y) / plot) * plots_x + floori(float(c.x) / plot)
+				var h := plot_height[p]
+				var corner := Vector3(c.x * tile_size, 0.0, c.y * tile_size)
+				wedge_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, h, tile_size)), corner))
+				wedge_mm.set_instance_color(i, _shaded(plot_shade[p]))
+				_add_prism_collider(body, corner, building_tri[type], h)
+			var wedge_mi := MultiMeshInstance3D.new()
+			wedge_mi.name = "DiagonalWedges%d" % type
+			wedge_mi.multimesh = wedge_mm
+			body.add_child(wedge_mi)
+
+		if not open.is_empty():
+			var grass_mm := MultiMesh.new()
+			grass_mm.transform_format = MultiMesh.TRANSFORM_3D
+			grass_mm.mesh = _make_triangle_mesh(building_tri[type], grass_mat)
+			grass_mm.instance_count = open.size()
+			for i in open.size():
+				var c := open[i]
+				var corner := Vector3(c.x * tile_size, 0.005, c.y * tile_size)
+				grass_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, 1.0, tile_size)), corner))
+			var grass_mi := MultiMeshInstance3D.new()
+			grass_mi.name = "OpenSpaceWedges%d" % type
+			grass_mi.multimesh = grass_mm
+			_built.add_child(grass_mi)
+
+
+## Tiles per CORNER_* type (NE, SE, SW, NW), each a list of Vector2i.
+func _cells_by_corner(corners: PackedByteArray) -> Dictionary:
 	var cells := {}
 	for type in [CORNER_NE, CORNER_SE, CORNER_SW, CORNER_NW]:
-		cells[type] = []
+		var list: Array[Vector2i] = []
+		cells[type] = list
 	for y in height:
 		for x in width:
 			var type := corners[y * width + x]
 			if type != CORNER_NONE:
 				cells[type].append(Vector2i(x, y))
-
-	var building_mat := _make_material(Color.WHITE, true)
-	var road_mat := _make_material(Color.WHITE, true)
-	for type in cells:
-		var list: Array = cells[type]
-		if list.is_empty():
-			continue
-		var wedge_mm := MultiMesh.new()
-		wedge_mm.transform_format = MultiMesh.TRANSFORM_3D
-		wedge_mm.use_colors = true
-		wedge_mm.mesh = _make_wedge_mesh(building_tri[type], building_mat)
-		wedge_mm.instance_count = list.size()
-		var road_mm := MultiMesh.new()
-		road_mm.transform_format = MultiMesh.TRANSFORM_3D
-		road_mm.use_colors = true
-		road_mm.mesh = _make_triangle_mesh(road_tri[type], road_mat)
-		road_mm.instance_count = list.size()
-
-		for i in list.size():
-			var c: Vector2i = list[i]
-			var p := floori(float(c.y) / plot) * plots_x + floori(float(c.x) / plot)
-			var h := plot_height[p]
-			var corner := Vector3(c.x * tile_size, 0.0, c.y * tile_size)
-			wedge_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, h, tile_size)), corner))
-			wedge_mm.set_instance_color(i, _shaded(plot_shade[p]))
-			road_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, 1.0, tile_size)), corner + Vector3.UP * 0.01))
-			road_mm.set_instance_color(i, _road_tile_color(c.x + road_dir[type].x, c.y + road_dir[type].y))
-
-			var points := PackedVector3Array()
-			for v in building_tri[type]:
-				points.append(corner + Vector3(v.x * tile_size, 0.0, v.y * tile_size))
-				points.append(corner + Vector3(v.x * tile_size, h, v.y * tile_size))
-			var shape := ConvexPolygonShape3D.new()
-			shape.points = points
-			var col := CollisionShape3D.new()
-			col.shape = shape
-			body.add_child(col)
-
-		var wedge_mi := MultiMeshInstance3D.new()
-		wedge_mi.name = "DiagonalWedges%d" % type
-		wedge_mi.multimesh = wedge_mm
-		body.add_child(wedge_mi)
-		var road_mi := MultiMeshInstance3D.new()
-		road_mi.name = "DiagonalRoad%d" % type
-		road_mi.multimesh = road_mm
-		_built.add_child(road_mi)
+	return cells
 
 
-## A prism with a triangular footprint, 1 unit high (scaled per building).
+## Collider for a prism standing on `corner` (the tile's north-west corner):
+## footprint `poly` in tile units (0..1), `h` metres high.
+func _add_prism_collider(body: StaticBody3D, corner: Vector3, poly: PackedVector2Array, h: float) -> void:
+	var points := PackedVector3Array()
+	for v in poly:
+		points.append(corner + Vector3(v.x * tile_size, 0.0, v.y * tile_size))
+		points.append(corner + Vector3(v.x * tile_size, h, v.y * tile_size))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+
+
+## A prism with a triangular (or any convex) footprint, 1 unit high
+## (scaled per building or sidewalk).
 func _make_wedge_mesh(tri: PackedVector2Array, mat: Material) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -620,10 +960,15 @@ func _make_wedge_mesh(tri: PackedVector2Array, mat: Material) -> ArrayMesh:
 	for v in tri:
 		bottom.append(Vector3(v.x, 0.0, v.y))
 		top.append(Vector3(v.x, 1.0, v.y))
-	var center := (top[0] + top[1] + top[2]) / 3.0
-	_add_face(st, [top[0], top[1], top[2]], Vector3.UP)
-	for i in 3:
-		var j := (i + 1) % 3
+	var n := top.size()
+	var center := Vector3.ZERO
+	for v in top:
+		center += v
+	center /= n
+	for i in range(1, n - 1):
+		_add_face(st, [top[0], top[i], top[i + 1]], Vector3.UP)
+	for i in n:
+		var j := (i + 1) % n
 		var mid := (bottom[i] + bottom[j]) * 0.5
 		var outward := Vector3(mid.x - center.x, 0.0, mid.z - center.z)
 		_add_face(st, [bottom[i], bottom[j], top[j]], outward)

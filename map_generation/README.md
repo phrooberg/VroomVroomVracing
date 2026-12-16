@@ -4,7 +4,7 @@ Builds the game's 3D city from one PNG image, `maps/City.png`, at runtime. Every
 
 | File | What it does |
 |---|---|
-| `map_generator.gd` (`MapGenerator`) | PNG to 3D map. Black becomes box buildings, every other colour becomes road. Builds the map once, when the node enters the scene. |
+| `map_generator.gd` (`MapGenerator`) | PNG to 3D map. Black becomes box buildings, every other colour becomes road. Adds raised sidewalks, setbacks and empty open-space plots. Builds the map once, when the node enters the scene. |
 | `map_demo.tscn` / `map_demo.gd` | Demo scene that shows the city with a simple camera. Open it and click Run Current Scene (Cmd+R on Mac, F6 elsewhere). |
 | `map_data.gd` (`MapData`) | Optional helper that reads the road grid from an exported map (or the live map) without rebuilding it. |
 | `maps/City.png` | The city map (1254 x 1254 px). |
@@ -18,7 +18,30 @@ Builds the game's 3D city from one PNG image, `maps/City.png`, at runtime. Every
   - A tile is road when most of the pixels sampled inside it are road. Its colour is the average road colour, shown as a light tint on the road (`show_lane_colors`).
 - Buildings: the map is split into plots of `max_building_tiles` x `max_building_tiles` tiles (4 x 4 by default). Each plot is one building with one height, picked from `map_seed`; its building tiles are merged into as few box colliders as possible. Invisible walls stop cars from leaving the map.
 - Diagonal roads (45°): in a PNG they are staircases of pixels, for example a 3-pixel-wide band that shifts one pixel per row. Building tiles along such a staircase are cut in half along the diagonal: the building half becomes a wedge with a straight 45° wall and its own collider, the other half becomes road. A tile is only cut when the next tile along the same diagonal is cut too, so normal square block corners at crossings stay square. The road colour of a diagonal does not matter; white is fine.
-- Roads and buildings are drawn with `MultiMesh`, and the map is added to the scene in one go. City.png builds in about 0.3 s.
+- Sidewalks and open spaces: see the next section. Turn `enable_sidewalks` off and set `building_density` to 1 to get exactly the city of earlier versions.
+- Roads, sidewalks, open spaces and buildings are drawn with `MultiMesh`, and the map is added to the scene in one go.
+
+## Sidewalks, setbacks and open spaces
+
+Settings are in the Inspector under **Sidewalks and open spaces**.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enable_sidewalks` | on | Build sidewalks and keep buildings back from the road. Off = buildings stand at the road edge, as before |
+| `sidewalk_width` | 2.0 m | Width of the sidewalk (at most one tile) |
+| `sidewalk_height` | 0.15 m | Height of the kerb |
+| `building_setback_tiles` | 1 | Tiles between a road and the nearest building (1 to 4). The sidewalk is on the road side of the first one; the rest is plain ground |
+| `building_density` | 0.85 | Share of plots that get a building. The others become grass open spaces. 1 = every plot is built on |
+
+How it works:
+
+- **Setback tiles** are the non-road tiles within `building_setback_tiles` of a road (diagonal neighbours count). Buildings and their colliders are only placed on the remaining tiles, so they never overlap roads, sidewalks or setbacks.
+- **Sufficient space:** a block (a group of touching non-road tiles) only gets a setback and sidewalks if some of it is further from the road than the setback, so a building still fits. Smaller blocks, such as thin strips between lanes, are left exactly as before (building to the road edge, no sidewalk).
+- **Sidewalks** lie on setback tiles only, never on road tiles, so the drivable road area is unchanged. Each straight run of road edge is one long box; outer block corners get a small square.
+- **Diagonal roads** keep their 45° road edge. The sidewalk follows it as a 45° strip, and the buildings behind the setback get 45° wedge walls, detected the same way as the road diagonals.
+- **Open spaces:** each plot (`max_building_tiles` x `max_building_tiles` tiles) is left empty with probability `1 - building_density`. Its building tiles become flat grass with no collider. The choice comes from `map_seed`, but from its own random numbers, so building heights and shades are the same as in earlier versions for the same seed.
+- Sidewalks have their own collider body, `Sidewalks`, so cars bump the kerb; see Collision configuration.
+- The sidewalk is a distinct light concrete material; open spaces use a green grass material; the setback strip shows the grey ground.
 
 
 ## Demo controls
@@ -53,11 +76,17 @@ GeneratedMap (Node3D, root, holds the metadata below)
 ├── Ground            MeshInstance3D   grey ground slab
 ├── GroundBody        StaticBody3D     ground collider (the surface cars drive on)
 ├── Roads             MultiMeshInstance3D   one flat tile per road tile
+├── Sidewalks         StaticBody3D     raised sidewalks (only when enable_sidewalks is on)
+│   ├── CollisionShape3D ...           box and 45° strip colliders
+│   ├── SidewalkMeshes      MultiMeshInstance3D   straight runs and corner squares
+│   └── DiagonalSidewalks1..4  MultiMeshInstance3D   45° strips along diagonal roads
 ├── Buildings         StaticBody3D     one box collider per building block
 │   ├── CollisionShape3D ...           box and diagonal wedge colliders
 │   ├── BuildingMeshes   MultiMeshInstance3D
 │   └── DiagonalWedges1..4  MultiMeshInstance3D   45° building halves
+├── OpenSpaces        MultiMeshInstance3D   grass on empty plots (no collider)
 ├── DiagonalRoad1..4  MultiMeshInstance3D   road halves of diagonal tiles
+├── OpenSpaceWedges1..4  MultiMeshInstance3D   grass halves of diagonal tiles in empty plots
 └── EdgeWalls         StaticBody3D     four invisible walls around the map
 ```
 
@@ -79,7 +108,7 @@ You can move or rotate the map node; `MapData` takes its transform into account.
 - Godot's Y axis is up. The top of `City.png` is north, which is **-Z**. East is **+X**.
 - Tile `(x, y)`: `x` counts east from 0, `y` counts south from 0. Tile `(0, 0)` is the north-west corner.
 - The map root's origin is the **north-west corner** of the map. Tile `(x, y)` covers local X from `x * tile_size` to `(x + 1) * tile_size` and local Z from `y * tile_size` to `(y + 1) * tile_size`. Its centre is `((x + 0.5) * tile_size, 0, (y + 0.5) * tile_size)`.
-- The ground surface is at local y = 0; roads are drawn at y = 0.01.
+- The ground surface is at local y = 0; roads are drawn at y = 0.01, open-space grass at y = 0.005, and sidewalks rise from 0 to `sidewalk_height` (0.15 m).
 - In the demo the `MapGenerator` node is at the world origin, so local and world positions are the same. The exported scene always has its origin at the north-west corner; it does not keep the `MapGenerator` node's own position.
 
 ## Map metadata
@@ -91,7 +120,7 @@ Stored on the root node (`GeneratedMap`) of the live map and of every exported s
 | `map_format_version` | int | Version of this layout. Currently 1. |
 | `map_width`, `map_height` | int | Map size in tiles |
 | `map_tile_size` | float | Size of one tile in metres (4.0 by default) |
-| `map_road` | `PackedByteArray` | One byte per tile, index `y * map_width + x`. 1 = the whole tile is road, 0 = building or diagonal half-tile |
+| `map_road` | `PackedByteArray` | One byte per tile, index `y * map_width + x`. 1 = the whole tile is road, 0 = building, sidewalk/setback, open space or diagonal half-tile |
 | `map_diagonals` | `PackedByteArray` | One byte per tile, same index. 0 = none, 1-4 = diagonal half-tile (below) |
 | `map_seed` | int | Seed used for building heights. Setting `map_seed` to this value rebuilds the same city |
 
@@ -163,6 +192,7 @@ func is_on_road(car: Node3D) -> bool:
 | `GroundBody` | `ground_collision_layer`, `ground_collision_mask` | The ground; roads have no collider of their own and sit on it |
 | `Buildings` | `building_collision_layer`, `building_collision_mask` | Building boxes and diagonal wedges |
 | `EdgeWalls` | `wall_collision_layer`, `wall_collision_mask` | The four invisible walls |
+| `Sidewalks` | `sidewalk_collision_layer`, `sidewalk_collision_mask` | Raised sidewalk boxes and 45° strips |
 
 The values are saved into the exported scene, so set them before pressing X.
 
@@ -179,7 +209,7 @@ Static bodies do not need a mask to block cars; the defaults keep mask 1 for com
 
 - `map_seed` defaults to **1234**. The same `City.png`, seed and generator settings always give the same city: building heights and shades come from the seed, everything else from the image.
 - `map_seed = 0` gives a different city every run. The seed actually used is still stored in `map_seed` metadata, so a good random city can be kept by copying that value into `map_seed`.
-- Changing `tile_size`, `pixels_per_tile`, `road_width_tiles`, building heights, `max_building_tiles` or `dark_threshold` changes the city too.
+- Changing `tile_size`, `pixels_per_tile`, `road_width_tiles`, building heights, `max_building_tiles`, `dark_threshold` or the sidewalk and density settings changes the city too.
 - Keep `City.png`'s import settings lossless (the default) and commit `City.png.import`; a lossy import can change which tiles are road.
 
 ## Using it from code
@@ -200,6 +230,9 @@ What you can read once the map is built:
 | `width`, `height` | Map size in tiles |
 | `road` | `PackedByteArray`, 1 = road and 0 = building, index `y * width + x` |
 | `diagonal_corners` | `PackedByteArray`, diagonal half-tile type per tile (see Diagonal roads) |
+| `setback_tiles` | `PackedByteArray`, 1 = setback tile between road and buildings (holds the sidewalk) |
+| `building_tiles` | `PackedByteArray`, 1 = a building may stand on this tile (it may still be an empty plot) |
+| `sidewalk_piece_count`, `open_plot_count` | Number of sidewalk pieces and of empty plots (shown in the demo) |
 | `used_seed` | Seed used for this map |
 | `tile_image` | The map with one pixel per tile (black = building, otherwise the road colour). |
 | `is_road(cell)`, `get_road_cells()` | Road lookups on the tile grid |
@@ -209,6 +242,12 @@ What you can read once the map is built:
 | `export_scene(path)` | Saves the 3D map as a `.scn` / `.tscn` scene, with a backup of the previous file |
 
 ## Known limitations
+
+- Sidewalks, setbacks and open spaces are not in the map metadata, so `MapData` cannot tell them apart from buildings (they are all 0 in `map_road`). `is_drivable()` is unchanged: only road counts.
+- The setback works in whole tiles. With the demo's `tile_size` of 8 m, one setback tile is 8 m: a 2 m sidewalk plus 6 m of ground.
+- Where a diagonal sidewalk meets a straight one, the pieces simply overlap; there is no rounded kerb.
+- Sidewalks are not split for driveways or crossings; a car that leaves the road meets a 0.15 m kerb.
+- Each sidewalk piece is its own box collider (about 2,400 on City.png). Building the map takes somewhat longer than before (about 1.1 s instead of 0.75 s for City.png in a headless test).
 
 - `is_drivable()` checks one point, not a whole vehicle.
 - The exported scene is static. To change the map, edit `City.png` or the settings and export again.
