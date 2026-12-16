@@ -25,6 +25,7 @@ const CORNER_NE := 1  # road half faces north-east
 const CORNER_SE := 2
 const CORNER_SW := 3
 const CORNER_NW := 4
+const TURN_FULL := 5
 
 var width := 0
 var height := 0
@@ -34,6 +35,10 @@ var seed_used := 0
 var road := PackedByteArray()
 ## CORNER_* per tile. Index y * width + x.
 var diagonals := PackedByteArray()
+## Turning space at cut block corners (see README): 0 = none, CORNER_* = the
+## road half of the tile, TURN_FULL = the whole tile. Not part of `road`.
+## All 0 for maps exported before corner cuts existed.
+var turn_areas := PackedByteArray()
 
 var _root: Node3D
 
@@ -61,7 +66,12 @@ static func from_node(map_root: Node3D) -> MapData:
 	data.diagonals = map_root.get_meta("map_diagonals")
 	data.seed_used = map_root.get_meta("map_seed", 0)
 	var count := data.width * data.height
-	if count <= 0 or data.tile_size <= 0.0 or data.road.size() != count or data.diagonals.size() != count:
+	# Optional: maps exported before corner cuts have no turn areas.
+	data.turn_areas = map_root.get_meta("map_turn_areas", PackedByteArray())
+	if data.turn_areas.is_empty() and count > 0:
+		data.turn_areas.resize(count)
+	if count <= 0 or data.tile_size <= 0.0 or data.road.size() != count or data.diagonals.size() != count \
+			or data.turn_areas.size() != count:
 		push_error("MapData: metadata on '%s' is inconsistent" % map_root.name)
 		return null
 	data._root = map_root
@@ -111,9 +121,10 @@ func get_map_center() -> Vector3:
 	return _to_global(Vector3(width * tile_size * 0.5, 0.0, height * tile_size * 0.5))
 
 
-## True when a global position is on the road surface: on a road tile, or on
-## the road half of a diagonal half-tile. Height is ignored. Points outside the
-## map, on buildings or exactly on a diagonal wall are not drivable.
+## True when a global position is on the road surface: on a road tile, on the
+## road half of a diagonal half-tile, or on the turning space of a cut corner.
+## Height is ignored. Points outside the map, on buildings or exactly on a
+## diagonal wall are not drivable.
 ## This tests one point only: it does not mean a whole vehicle fits there.
 func is_drivable(pos: Vector3) -> bool:
 	var local := _to_local(pos)
@@ -125,10 +136,22 @@ func is_drivable(pos: Vector3) -> bool:
 	var idx := cell.y * width + cell.x
 	if road[idx] == 1:
 		return true
+	if turn_areas[idx] == TURN_FULL:
+		return true
 	# Position inside the tile, 0..1: u to the east, v to the south.
 	var u := gx - cell.x
 	var v := gz - cell.y
-	match diagonals[idx]:
+	return _on_road_half(diagonals[idx], u, v) or _on_road_half(turn_areas[idx], u, v)
+
+
+## True when tile is a whole turning tile or a cut half-tile at a block corner.
+## These tiles are never road in is_road() or get_road_cells().
+func is_turn_area(cell: Vector2i) -> bool:
+	return is_inside(cell) and turn_areas[cell.y * width + cell.x] != 0
+
+
+func _on_road_half(type: int, u: float, v: float) -> bool:
+	match type:
 		CORNER_NE:
 			return u > v
 		CORNER_SE:

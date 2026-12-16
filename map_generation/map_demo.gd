@@ -35,8 +35,9 @@ func _ready() -> void:
 	info.text = ("City: %d x %d px image -> %d x %d tiles (%d px per tile), %d road tiles\n" % [
 			img.get_width(), img.get_height(), map.width, map.height, map.used_pixels_per_tile,
 			map.get_road_cells().size()]
-		+ "Sidewalk pieces: %d, open plots: %d (building density %.2f)\n" % [
-			map.sidewalk_piece_count, map.open_plot_count, map.building_density]
+		+ "Sidewalk pieces: %d, open plots: %d (building density %.2f), cut corners: %d, centre-line dashes: %d\n" % [
+			map.sidewalk_piece_count, map.open_plot_count, map.building_density,
+			map.cut_corner_count, map.marking_dash_count]
 		+ "WASD/arrows move · Q/E rotate · wheel zoom · M save tile map PNG · X export 3D map scene")
 
 

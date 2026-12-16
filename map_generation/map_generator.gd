@@ -84,6 +84,18 @@ signal map_generated
 ## left empty as grass open spaces. 1 = every plot is built on.
 @export_range(0.0, 1.0) var building_density := 0.85
 
+@export_group("Corners and road markings")
+## Cut the sharp block corners where roads meet (intersections and bends) at
+## 45°, giving cars more room to turn. The cut-off area is extra road surface;
+## the road grid itself (road, map_road) is not changed.
+@export var cut_intersection_corners := true
+## Size of a corner cut in tiles, measured along each road edge (1 to 4).
+## A corner is only cut when the block is big enough around it.
+@export_range(1, 4) var corner_cut_tiles := 2
+## Paint dashed white centre lines on straight roads (not on intersections or
+## diagonal roads).
+@export var road_markings := true
+
 const CITY_MAP_PATH := "res://map_generation/maps/City.png"
 ## Version of the metadata stored on the GeneratedMap node (see README).
 const MAP_DATA_VERSION := 1
@@ -107,6 +119,9 @@ const CORNER_NE := 1  # building tile with road to the north and east
 const CORNER_SE := 2
 const CORNER_SW := 3
 const CORNER_NW := 4
+## turn_areas value for a tile that is fully turning space (1-4 = CORNER_* half).
+const TURN_FULL := 5
+const MARKING_COLOR := Color(0.92, 0.92, 0.88)
 
 ## Size of the map in tiles.
 var width := 0
@@ -133,6 +148,19 @@ var building_tiles := PackedByteArray()
 var sidewalk_piece_count := 0
 ## Number of plots left empty as open space.
 var open_plot_count := 0
+## Extra road surface at cut block corners, per tile (index y * width + x):
+## 0 = none, 1-4 = CORNER_* half-tile (the road half is turning space),
+## TURN_FULL = the whole tile. These tiles are not road in `road`.
+var turn_areas := PackedByteArray()
+## Number of block corners that were cut.
+var cut_corner_count := 0
+## Number of dashes in the centre-line markings.
+var marking_dash_count := 0
+
+# Road plus full turning tiles: the surface that sidewalks and setbacks follow.
+var _drive := PackedByteArray()
+# diagonal_corners plus the half-tiles of corner cuts.
+var _edges := PackedByteArray()
 
 var _built: Node3D
 
@@ -281,13 +309,22 @@ func _build(img: Image) -> void:
 	used_seed = rng.seed
 
 	diagonal_corners = _find_diagonal_corners(road)
+	turn_areas = _find_turn_areas()
+	_drive.resize(width * height)
+	_edges = diagonal_corners.duplicate()
+	for i in width * height:
+		_drive[i] = 1 if road[i] == 1 or turn_areas[i] == TURN_FULL else 0
+		if turn_areas[i] != CORNER_NONE and turn_areas[i] != TURN_FULL:
+			_edges[i] = turn_areas[i]
 	setback_tiles = _find_setback_tiles()
 	building_tiles.resize(width * height)
 	for i in width * height:
-		building_tiles[i] = 1 if road[i] == 0 and setback_tiles[i] == 0 else 0
+		building_tiles[i] = 1 if _drive[i] == 0 and setback_tiles[i] == 0 else 0
 
 	_build_ground()
 	_build_roads()
+	_build_turn_areas()
+	_build_road_markings()
 	_build_sidewalks()
 	_build_buildings(rng)
 	_build_walls()
@@ -310,6 +347,7 @@ func _store_metadata() -> void:
 	_built.set_meta("map_tile_size", tile_size)
 	_built.set_meta("map_road", road.duplicate())
 	_built.set_meta("map_diagonals", diagonal_corners.duplicate())
+	_built.set_meta("map_turn_areas", turn_areas.duplicate())
 	_built.set_meta("map_seed", used_seed)
 
 
@@ -505,13 +543,13 @@ func _build_sidewalks() -> void:
 	for y in height:
 		for x in width:
 			var idx := y * width + x
-			if setback_tiles[idx] == 0 or diagonal_corners[idx] != CORNER_NONE:
+			if setback_tiles[idx] == 0 or _edges[idx] != CORNER_NONE:
 				continue
 			for dy in [-1, 1]:
 				for dx in [-1, 1]:
 					var a := Vector2i(x + dx, y)
 					var b := Vector2i(x, y + dy)
-					if not is_road(Vector2i(x + dx, y + dy)) or is_road(a) or is_road(b):
+					if not _is_drive(Vector2i(x + dx, y + dy)) or _is_drive(a) or _is_drive(b):
 						continue
 					if _diagonal_at(a) != CORNER_NONE or _diagonal_at(b) != CORNER_NONE:
 						continue
@@ -553,7 +591,7 @@ func _build_sidewalks() -> void:
 	# Right-angle corner of the non-road half for each type.
 	var inner := {CORNER_NE: Vector2(0, 1), CORNER_SE: Vector2(0, 0),
 			CORNER_SW: Vector2(1, 0), CORNER_NW: Vector2(1, 1)}
-	var cells := _cells_by_corner(diagonal_corners)
+	var cells := _cells_by_corner(_edges)
 	for type in [CORNER_NE, CORNER_SE, CORNER_SW, CORNER_NW]:
 		var list: Array[Vector2i] = []
 		for c in cells[type]:
@@ -590,12 +628,204 @@ func _build_sidewalks() -> void:
 ## `side` (a road tile next to it). Diagonal road tiles get a 45° strip instead.
 func _needs_strip(x: int, y: int, side: Vector2i) -> bool:
 	var idx := y * width + x
-	return setback_tiles[idx] == 1 and diagonal_corners[idx] == CORNER_NONE \
-			and is_road(Vector2i(x, y) + side)
+	return setback_tiles[idx] == 1 and _edges[idx] == CORNER_NONE \
+			and _is_drive(Vector2i(x, y) + side)
 
 
+## Diagonal half-tile type (road diagonal or corner cut) of a tile.
 func _diagonal_at(cell: Vector2i) -> int:
-	return diagonal_corners[cell.y * width + cell.x] if is_inside(cell) else CORNER_NONE
+	return _edges[cell.y * width + cell.x] if is_inside(cell) else CORNER_NONE
+
+
+## Road or full turning tile. Outside the map is not.
+func _is_drive(cell: Vector2i) -> bool:
+	return is_inside(cell) and _drive[cell.y * width + cell.x] == 1
+
+
+## Finds sharp block corners where roads meet and marks the tiles to cut away.
+## A corner tile is a non-road tile with road on two neighbouring sides (for
+## example east and south) and on the diagonal between them, and no road on the
+## other two sides: the corner of a block at an intersection or a bend.
+## The tiles within corner_cut_tiles of it, counted along both road edges,
+## become turning space: the outer row is cut in half at 45° like a diagonal
+## road (the same CORNER_* half-tiles and wedges), the tiles in front of it
+## become whole turning tiles. A corner is only cut when all of those tiles and
+## the row behind them belong to the block, so small blocks, thin strips and the
+## existing diagonal roads are left alone. Returns 0, CORNER_* or TURN_FULL per tile.
+func _find_turn_areas() -> PackedByteArray:
+	var turn := PackedByteArray()
+	turn.resize(width * height)
+	cut_corner_count = 0
+	if not cut_intersection_corners:
+		return turn
+	var k := clampi(corner_cut_tiles, 1, 4)
+	# Direction of the two roads (x and y part) -> type of the cut half-tiles.
+	var types := {Vector2i(1, -1): CORNER_NE, Vector2i(1, 1): CORNER_SE,
+			Vector2i(-1, 1): CORNER_SW, Vector2i(-1, -1): CORNER_NW}
+	for y in height:
+		for x in width:
+			var idx := y * width + x
+			if road[idx] == 1 or diagonal_corners[idx] != CORNER_NONE:
+				continue
+			var c := Vector2i(x, y)
+			for dir: Vector2i in types:
+				var dx := Vector2i(dir.x, 0)
+				var dy := Vector2i(0, dir.y)
+				if not (is_road(c + dx) and is_road(c + dy) and is_road(c + dir)) \
+						or is_road(c - dx) or is_road(c - dy):
+					continue
+				if not _corner_fits(c, dir, k):
+					continue
+				cut_corner_count += 1
+				var half: int = types[dir]
+				for i in k:
+					for j in k - i:
+						var ti := (c.y - j * dir.y) * width + (c.x - i * dir.x)
+						if i + j < k - 1 or turn[ti] == TURN_FULL:
+							turn[ti] = TURN_FULL
+						elif turn[ti] == CORNER_NONE or turn[ti] == half:
+							turn[ti] = half
+						else:
+							turn[ti] = TURN_FULL  # two cuts meet on this tile
+	return turn
+
+
+## True when every tile of a cut of size k at corner c (and the row behind it)
+## is on the map, not road and not part of a diagonal road.
+func _corner_fits(c: Vector2i, dir: Vector2i, k: int) -> bool:
+	for i in k + 1:
+		for j in k + 1 - i:
+			var t := c - Vector2i(i * dir.x, j * dir.y)
+			if not is_inside(t):
+				return false
+			var ti := t.y * width + t.x
+			if road[ti] == 1 or diagonal_corners[ti] != CORNER_NONE:
+				return false
+	return true
+
+
+## Road surface on the turning space of cut corners: a flat tile on each whole
+## turning tile and a triangle on the road half of each cut tile, in plain road
+## colour. Like the roads, it has no collider of its own: it lies on the ground.
+func _build_turn_areas() -> void:
+	if cut_corner_count == 0:
+		return
+	var mat := _make_material(ROAD_COLOR)
+	var full: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			if turn_areas[y * width + x] == TURN_FULL:
+				full.append(Vector2i(x, y))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(tile_size, tile_size)
+	plane.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = plane
+	mm.instance_count = full.size()
+	for i in full.size():
+		var pos := Vector3((full[i].x + 0.5) * tile_size, 0.01, (full[i].y + 0.5) * tile_size)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "TurnAreas"
+	mmi.multimesh = mm
+	_built.add_child(mmi)
+
+	var cells := _cells_by_corner(turn_areas)
+	for type in [CORNER_NE, CORNER_SE, CORNER_SW, CORNER_NW]:
+		var list: Array[Vector2i] = cells[type]
+		if list.is_empty():
+			continue
+		var tri_mm := MultiMesh.new()
+		tri_mm.transform_format = MultiMesh.TRANSFORM_3D
+		tri_mm.mesh = _make_triangle_mesh(_road_half(type), mat)
+		tri_mm.instance_count = list.size()
+		for i in list.size():
+			var corner := Vector3(list[i].x * tile_size, 0.01, list[i].y * tile_size)
+			tri_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, 1.0, tile_size)), corner))
+		var tri_mi := MultiMeshInstance3D.new()
+		tri_mi.name = "TurnAreaEdges%d" % type
+		tri_mi.multimesh = tri_mm
+		_built.add_child(tri_mi)
+
+
+## Road half of a CORNER_* tile, in tile units (0..1, x east, y south).
+func _road_half(type: int) -> PackedVector2Array:
+	match type:
+		CORNER_NE:
+			return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)])
+		CORNER_SE:
+			return PackedVector2Array([Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+		CORNER_SW:
+			return PackedVector2Array([Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)])
+	return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1)])
+
+
+## Dashed white centre lines on straight roads. Looking across an east-west
+## road, its road tiles in one column form a span; the column is marked when the
+## span is 2 to 3 x road_width_tiles wide and the columns on both sides have
+## exactly the same span. That leaves out intersections, road ends, bends and
+## diagonal roads. North-south roads work the same way with rows. One dash
+## every second tile; flat paint, no collider.
+func _build_road_markings() -> void:
+	marking_dash_count = 0
+	if not road_markings:
+		return
+	var max_w := maxi(2, road_width_tiles) * 3
+	var t := tile_size
+	var dash_len := t * 0.6
+	var line_w := clampf(t * 0.04, 0.1, 0.3)
+	var dashes: Array[Transform3D] = []
+	for axis in 2:
+		# axis 0: east-west roads, spans run south (+y); axis 1: north-south roads, spans run east.
+		var along := Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
+		var across := Vector2i(0, 1) if axis == 0 else Vector2i(1, 0)
+		var lines := width if axis == 0 else height
+		var length := height if axis == 0 else width
+		for line in range(2, lines - 1, 2):
+			var pos := 0
+			while pos < length:
+				var start := along * line + across * pos
+				if not is_road(start):
+					pos += 1
+					continue
+				var n := _road_span(start, across)
+				if n >= 2 and n <= max_w and _same_span(start - along, n, across) \
+						and _same_span(start + along, n, across):
+					var mid := Vector2(start) + Vector2(along) * 0.5 + Vector2(across) * (n * 0.5)
+					var size := Vector3(dash_len, 1.0, line_w) if axis == 0 else Vector3(line_w, 1.0, dash_len)
+					dashes.append(Transform3D(Basis.from_scale(size), Vector3(mid.x * t, 0.02, mid.y * t)))
+				pos += n
+
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE
+	plane.material = _make_material(MARKING_COLOR)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = plane
+	mm.instance_count = dashes.size()
+	for i in dashes.size():
+		mm.set_instance_transform(i, dashes[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "RoadMarkings"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_built.add_child(mmi)
+	marking_dash_count = dashes.size()
+
+
+## Number of road tiles in a row from `start` in direction `step`.
+func _road_span(start: Vector2i, step: Vector2i) -> int:
+	var n := 0
+	while is_road(start + step * n):
+		n += 1
+	return n
+
+
+## True when the road span at `start` is exactly n tiles long, with no road just
+## before it or just after it.
+func _same_span(start: Vector2i, n: int, step: Vector2i) -> bool:
+	return not is_road(start - step) and _road_span(start, step) == n
 
 
 ## Road tint for a road tile (grey, or a light tint of its colour in the PNG).
@@ -678,7 +908,7 @@ func _find_setback_tiles() -> PackedByteArray:
 	var frontier: Array[Vector2i] = []
 	for y in height:
 		for x in width:
-			if road[y * width + x] == 1:
+			if _drive[y * width + x] == 1:
 				dist[y * width + x] = 0
 				frontier.append(Vector2i(x, y))
 	for d in range(1, depth + 1):
@@ -696,7 +926,7 @@ func _find_setback_tiles() -> PackedByteArray:
 	var seen := PackedByteArray()
 	seen.resize(width * height)
 	for start in width * height:
-		if road[start] == 1 or seen[start] == 1:
+		if _drive[start] == 1 or seen[start] == 1:
 			continue
 		var block: Array[Vector2i] = []
 		var stack: Array[Vector2i] = [Vector2i(start % width, floori(float(start) / width))]
@@ -710,7 +940,7 @@ func _find_setback_tiles() -> PackedByteArray:
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
 					var n := c + Vector2i(dx, dy)
-					if is_inside(n) and road[n.y * width + n.x] == 0 and seen[n.y * width + n.x] == 0:
+					if is_inside(n) and _drive[n.y * width + n.x] == 0 and seen[n.y * width + n.x] == 0:
 						seen[n.y * width + n.x] = 1
 						stack.append(n)
 		if has_room:
@@ -757,6 +987,12 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 	# Same as diagonal_corners when sidewalks are off; with a setback these are
 	# the 45° building walls behind the diagonal sidewalks.
 	var corners := _find_diagonal_corners(not_building)
+	# Corner cuts on blocks without a setback: the building half of each cut
+	# tile is a wedge, as on diagonal roads (a 1-tile cut has no diagonal
+	# neighbour, so the search above would leave it square).
+	for i in width * height:
+		if building_tiles[i] == 1 and turn_areas[i] != CORNER_NONE and turn_areas[i] != TURN_FULL:
+			corners[i] = turn_areas[i]
 	var used := PackedByteArray()
 	used.resize(width * height)
 	var rects: Array[Rect2i] = []
@@ -960,7 +1196,7 @@ func _cells_by_corner(corners: PackedByteArray) -> Dictionary:
 	for y in height:
 		for x in width:
 			var type := corners[y * width + x]
-			if type != CORNER_NONE:
+			if cells.has(type):
 				cells[type].append(Vector2i(x, y))
 	return cells
 
