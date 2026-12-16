@@ -16,7 +16,7 @@ Builds the game's 3D city from one PNG image, `maps/City.png`, at runtime. Every
 - The top of the image is north, which is **-Z** in Godot. A blue "N" floats past the north edge (demo only, not exported).
 - The image is turned into a grid of tiles (`tile_size`, 4 m by default). The script measures the most common road width in pixels and picks `pixels_per_tile` so that roads become about `road_width_tiles` (2) tiles wide. Set `pixels_per_tile` yourself to override it.
   - A tile is road when most of the pixels sampled inside it are road. Its colour is the average road colour, shown as a light tint on the road (`show_lane_colors`).
-- Buildings: the map is split into plots of `max_building_tiles` x `max_building_tiles` tiles (4 x 4 by default). Each plot is one building with one height, picked from `map_seed`; its building tiles are merged into as few box colliders as possible. Invisible walls stop cars from leaving the map.
+- Buildings: the map is split into plots of `max_building_tiles` x `max_building_tiles` tiles (4 x 4 by default). Each plot is one building with one height and one colour, picked from `map_seed` (see Building heights and colours); its building tiles are merged into as few box colliders as possible. Invisible walls stop cars from leaving the map.
 - Diagonal roads (45°): in a PNG they are staircases of pixels, for example a 3-pixel-wide band that shifts one pixel per row. Building tiles along such a staircase are cut in half along the diagonal: the building half becomes a wedge with a straight 45° wall and its own collider, the other half becomes road. A tile is only cut when the next tile along the same diagonal is cut too, so normal square block corners at crossings stay square. The road colour of a diagonal does not matter; white is fine.
 - Sidewalks and open spaces: see the next section. Turn `enable_sidewalks` off and set `building_density` to 1 to get exactly the city of earlier versions.
 - Roads, sidewalks, open spaces and buildings are drawn with `MultiMesh`, and the map is added to the scene in one go.
@@ -39,7 +39,7 @@ How it works:
 - **Sufficient space:** a block (a group of touching non-road tiles) only gets a setback and sidewalks if some of it is further from the road than the setback, so a building still fits. Smaller blocks, such as thin strips between lanes, are left exactly as before (building to the road edge, no sidewalk).
 - **Sidewalks** lie on setback tiles only, never on road tiles, so the drivable road area is unchanged. Each straight run of road edge is one long box; outer block corners get a small square.
 - **Diagonal roads** keep their 45° road edge. The sidewalk follows it as a 45° strip, and the buildings behind the setback get 45° wedge walls, detected the same way as the road diagonals.
-- **Open spaces:** each plot (`max_building_tiles` x `max_building_tiles` tiles) is left empty with probability `1 - building_density`. Its building tiles become flat grass with no collider. The choice comes from `map_seed`, but from its own random numbers, so building heights and shades are the same as in earlier versions for the same seed.
+- **Open spaces:** each plot (`max_building_tiles` x `max_building_tiles` tiles) is left empty with probability `1 - building_density`. Its building tiles become flat grass with no collider. The choice comes from `map_seed`, but from its own random numbers, so building heights are the same as in earlier versions for the same seed.
 - Sidewalks have their own collider body, `Sidewalks`, so cars bump the kerb; see Collision configuration.
 - The sidewalk is a distinct light concrete material; open spaces use a green grass material; the setback strip shows the grey ground.
 
@@ -183,6 +183,33 @@ func is_on_road(car: Node3D) -> bool:
 
 `MapData` also works on the live map: `MapData.from_node($MapGenerator/GeneratedMap)`.
 
+## Building heights and colours
+
+Settings are in the Inspector under **Buildings**.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `building_min_height` | 4 m | Lowest building height |
+| `building_max_height` | 14 m | Highest building height. If it is set below the minimum, the two are swapped and a warning is printed |
+| `max_building_tiles` | 4 | Plot size in tiles; each plot is one building |
+| `building_palette` | 6 colours | Colours a building can get, below. Edit, add or remove colours in the Inspector. An empty list gives every building the old grey (`BUILDING_COLOR`) |
+
+Default palette:
+
+| Colour | Value (sRGB) |
+|---|---|
+| Cream | `Color(0.94, 0.9, 0.8)` |
+| Grey | `Color(0.6, 0.6, 0.6)` |
+| Beige | `Color(0.82, 0.74, 0.6)` |
+| Brick red | `Color(0.56, 0.25, 0.19)` |
+| Brown | `Color(0.45, 0.32, 0.22)` |
+| Light yellow | `Color(0.96, 0.9, 0.6)` |
+
+- Each plot gets a random height between the two limits and a random palette colour, both from `map_seed`. Every part of that building uses the same colour: all its boxes and its 45° diagonal wedge walls.
+- The colour takes the random number that the old shade used, so with the default height limits a seed gives exactly the same heights as earlier versions; only the colours are new.
+- Colours are per-instance colours on the existing MultiMeshes (one shared material), so there is no extra draw call or material per colour, and colliders are unchanged.
+- Neighbouring plots can get the same colour by chance (about one in six).
+
 ## Collision configuration
 
 `MapGenerator` has a **Collision** group in the Inspector, with a layer and a mask for each body. All default to layer 1 and mask 1, as before, so nothing changes unless you set them.
@@ -207,9 +234,9 @@ Static bodies do not need a mask to block cars; the defaults keep mask 1 for com
 
 ## Seed and determinism
 
-- `map_seed` defaults to **1234**. The same `City.png`, seed and generator settings always give the same city: building heights and shades come from the seed, everything else from the image.
+- `map_seed` defaults to **1234**. The same `City.png`, seed and generator settings always give the same city: building heights, building colours and empty plots come from the seed, everything else from the image.
 - `map_seed = 0` gives a different city every run. The seed actually used is still stored in `map_seed` metadata, so a good random city can be kept by copying that value into `map_seed`.
-- Changing `tile_size`, `pixels_per_tile`, `road_width_tiles`, building heights, `max_building_tiles`, `dark_threshold` or the sidewalk and density settings changes the city too.
+- Changing `tile_size`, `pixels_per_tile`, `road_width_tiles`, building heights, `max_building_tiles`, `building_palette`, `dark_threshold` or the sidewalk and density settings changes the city too. Changing only the palette colours (not how many there are) keeps the same layout and heights and swaps the colours.
 - Keep `City.png`'s import settings lossless (the default) and commit `City.png.import`; a lossy import can change which tiles are road.
 
 ## Using it from code

@@ -31,17 +31,27 @@ signal map_generated
 @export var pixels_per_tile := 0
 ## Road width (in tiles) to aim for when pixels_per_tile is automatic.
 @export var road_width_tiles := 2
-@export var building_min_height := 4.0
-@export var building_max_height := 14.0
-## The map is split into plots of this many tiles per side; each plot is one building.
-@export var max_building_tiles := 4
 ## Tint road tiles with their colour from the PNG (for example traffic lane colours).
 @export var show_lane_colors := true
 ## Pixels whose brightest channel is at or below this count as black (building).
 @export_range(0.0, 1.0) var dark_threshold := 0.1
-## Seed for building heights and shades. The same image, seed and settings
+## Seed for building heights and colours. The same image, seed and settings
 ## always give the same city. 0 = a different city every run.
 @export var map_seed := 1234
+
+@export_group("Buildings")
+## Lowest building height in metres. Each building plot gets a random height
+## between building_min_height and building_max_height (from map_seed).
+@export_range(0.5, 200.0, 0.5, "or_greater", "suffix:m") var building_min_height := 4.0
+## Highest building height in metres. If it is below building_min_height, the
+## two values are swapped.
+@export_range(0.5, 200.0, 0.5, "or_greater", "suffix:m") var building_max_height := 14.0
+## The map is split into plots of this many tiles per side; each plot is one building.
+@export var max_building_tiles := 4
+## Building colours. Each building plot gets one of them at random (from
+## map_seed), used on all of its boxes and diagonal walls. Edit, add or remove
+## colours freely; an empty list gives every building the old grey colour.
+@export var building_palette := PackedColorArray(DEFAULT_BUILDING_PALETTE)
 
 @export_group("Collision")
 ## Physics layers of the ground collider (the surface cars drive on, roads included).
@@ -79,7 +89,17 @@ const CITY_MAP_PATH := "res://map_generation/maps/City.png"
 const MAP_DATA_VERSION := 1
 const ROAD_COLOR := Color(0.22, 0.22, 0.24)
 const GROUND_COLOR := Color(0.45, 0.45, 0.42)
+## Used for every building when building_palette is empty.
 const BUILDING_COLOR := Color(0.62, 0.6, 0.57)
+## Default building_palette: cream, grey, beige, brick red, brown, light yellow.
+const DEFAULT_BUILDING_PALETTE := [
+	Color(0.94, 0.9, 0.8),    # cream
+	Color(0.6, 0.6, 0.6),     # grey
+	Color(0.82, 0.74, 0.6),   # beige
+	Color(0.56, 0.25, 0.19),  # brick red
+	Color(0.45, 0.32, 0.22),  # brown
+	Color(0.96, 0.9, 0.6),    # light yellow
+]
 const SIDEWALK_COLOR := Color(0.74, 0.72, 0.68)
 const GRASS_COLOR := Color(0.36, 0.5, 0.3)
 const CORNER_NONE := 0
@@ -710,13 +730,19 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 	var plot := maxi(1, max_building_tiles)
 	var plots_x := ceili(float(width) / plot)
 	var plots_y := ceili(float(height) / plot)
+	var h_min := maxf(0.5, minf(building_min_height, building_max_height))
+	var h_max := maxf(h_min, maxf(building_min_height, building_max_height))
+	if building_min_height > building_max_height:
+		push_warning("MapGenerator: building_min_height is above building_max_height; using %.1f to %.1f m" % [h_min, h_max])
+	# One height and one colour per plot. Each takes one random number, in the
+	# same order as before, so a seed gives the same heights as earlier versions.
 	var plot_height := PackedFloat32Array()
-	var plot_shade := PackedFloat32Array()
+	var plot_color := PackedColorArray()
 	for i in plots_x * plots_y:
-		plot_height.append(rng.randf_range(building_min_height, building_max_height))
-		plot_shade.append(rng.randf_range(0.8, 1.1))
+		plot_height.append(rng.randf_range(h_min, h_max))
+		plot_color.append(_pick_building_color(rng.randf()))
 
-	# Empty plots use their own random numbers, so heights and shades stay the
+	# Empty plots use their own random numbers, so heights and colours stay the
 	# same as before for a given seed.
 	var open_rng := RandomNumberGenerator.new()
 	open_rng.seed = used_seed + 7919
@@ -795,7 +821,7 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 		var size := Vector3(x1 - x0, h, z1 - z0)
 		var center := Vector3((x0 + x1) * 0.5, h * 0.5, (z0 + z1) * 0.5)
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), center))
-		mm.set_instance_color(i, _shaded(plot_shade[p]))
+		mm.set_instance_color(i, plot_color[p])
 		_add_box_collider(body, center, size)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "BuildingMeshes"
@@ -821,12 +847,15 @@ func _build_buildings(rng: RandomNumberGenerator) -> void:
 	grass_mi.multimesh = grass_mm
 	_built.add_child(grass_mi)
 
-	_build_diagonal_edges(body, corners, plot, plots_x, plot_height, plot_shade, plot_open, open_plots_seen)
+	_build_diagonal_edges(body, corners, plot, plots_x, plot_height, plot_color, plot_open, open_plots_seen)
 	open_plot_count = open_plots_seen.size()
 
 
-func _shaded(shade: float) -> Color:
-	return Color(BUILDING_COLOR.r * shade, BUILDING_COLOR.g * shade, BUILDING_COLOR.b * shade)
+## Palette colour for a random number r in [0, 1].
+func _pick_building_color(r: float) -> Color:
+	if building_palette.is_empty():
+		return BUILDING_COLOR
+	return building_palette[mini(floori(r * building_palette.size()), building_palette.size() - 1)]
 
 
 func _free_building_tile(idx: int, used: PackedByteArray, corners: PackedByteArray) -> bool:
@@ -839,7 +868,7 @@ func _free_building_tile(idx: int, used: PackedByteArray, corners: PackedByteArr
 ## setback further in, and the other half of a wedge tile is plain ground.
 ## Wedges in empty plots become grass triangles.
 func _build_diagonal_edges(body: StaticBody3D, corners: PackedByteArray, plot: int,
-		plots_x: int, plot_height: PackedFloat32Array, plot_shade: PackedFloat32Array,
+		plots_x: int, plot_height: PackedFloat32Array, plot_color: PackedColorArray,
 		plot_open: PackedByteArray, open_plots_seen: Dictionary) -> void:
 	# Triangles in tile coordinates (0..1, x east, y south).
 	var tri_sw := PackedVector2Array([Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)])
@@ -900,7 +929,7 @@ func _build_diagonal_edges(body: StaticBody3D, corners: PackedByteArray, plot: i
 				var h := plot_height[p]
 				var corner := Vector3(c.x * tile_size, 0.0, c.y * tile_size)
 				wedge_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tile_size, h, tile_size)), corner))
-				wedge_mm.set_instance_color(i, _shaded(plot_shade[p]))
+				wedge_mm.set_instance_color(i, plot_color[p])
 				_add_prism_collider(body, corner, building_tri[type], h)
 			var wedge_mi := MultiMeshInstance3D.new()
 			wedge_mi.name = "DiagonalWedges%d" % type
