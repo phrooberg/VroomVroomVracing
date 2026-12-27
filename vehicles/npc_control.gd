@@ -106,9 +106,9 @@ func _process(_delta) -> void:
 	# 3.142  PI = 180 degrees
 	var adjusted_speed : float = (PI-absf(straightness_factor))/PI * MAX_SPEED_kmh
 	agent_car.set_speed(adjusted_speed)
-	print(	"  Straightness: ", straightness_factor, 
-			"\n  Max Speed: ", adjusted_speed, 
-			"\n  Velocity: ", agent_car.linear_velocity.length())
+	#print(	"  Straightness: ", straightness_factor, 
+	#		"\n  Max Speed: ", adjusted_speed, 
+	#		"\n  Velocity: ", agent_car.linear_velocity.length())
 	
 	if(abs(angle_diff) > CRUISING_INTERVAL):
 		if(angle_diff < 0.0):

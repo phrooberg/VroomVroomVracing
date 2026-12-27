@@ -269,8 +269,8 @@ func _find_next_sqrs(agent : Node, current_sqr : Vector2i, depth : int, max_dept
 		if(agent.agent_ID == followed_car):
 			viewed_map = agent.destmap_ID
 			draw_destination_map(viewed_map)
-	if (lowest_val == INF):
-		printerr("WARNING: Nav. Error at depth = ", depth, " ", agent.name, " -> destination: ", agent.destmap_ID, " cannot find a valid route.")
+	#if (lowest_val == INF):
+	#	printerr("WARNING: Nav. Error at depth = ", depth, " ", agent.name, " -> destination: ", agent.destmap_ID, " cannot find a valid route.")
 		
 	sqr_array.append(to_world_coords(candidate_sqr))
 	if(depth < max_depth):
