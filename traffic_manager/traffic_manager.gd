@@ -86,6 +86,7 @@ var cSW = Color.from_rgba8(255,128,0,255)
 var SW = S+W
 
 var cAny = Color.WHITE
+var cSideWalk = Color.from_rgba8(128,128,128,255)
 
 func are_directions_compatible(dir_A : Vector2, dir_B : Vector2) ->bool:
 	var angle_AB = dir_A.angle_to(dir_B)
@@ -102,6 +103,7 @@ func col_to_str(col : Color) ->String:
 	if(col == cSE): return "cSE(M)"
 	if(col == cSW): return "cSW(O)"
 	if(col == cAny): return "cAny(W)"
+	if(col == cSideWalk): return "cSideWalk"
 	if(col == Color.BLACK): return "BLACK"
 	return str(col)
 	
@@ -115,6 +117,7 @@ func col_to_vec(col : Color) ->Vector2:
 	if(col == cSE): return Vector2(SE)
 	if(col == cSW): return Vector2(SW)
 	if(col == Color.BLACK): return Vector2(NAN,NAN)
+	if(col == cSideWalk): return Vector2(NAN,NAN)
 	if(col == cAny): return Vector2(0,0)
 	else: push_error("Unknown color: ", col, " could not be converted to vector")
 	return Vector2(NAN,NAN)

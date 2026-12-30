@@ -17,6 +17,7 @@ uv1_scale = Vector3(1000, 1000, 1000)
 texture_filter = 4
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_272bh"]
+albedo_texture = ExtResource("1_h2yge")
 uv1_triplanar = true
 uv1_world_triplanar = true
 uv2_triplanar = true
@@ -70,12 +71,9 @@ script = ExtResource("5_7mycd")
 debug_mode = true
 base_texture = ExtResource("4_lquwl")
 test_car_tscn = ExtResource("6_272bh")
-N_test_cars = 8
+N_test_cars = 16
 followed_car = 0
 N_maps = 10
-
-[node name="GeneratedMap" parent="." unique_id=554707695 instance=ExtResource("8_5vw27")]
-transform = Transform3D(0.5, 0, -4.371139e-08, 0, 1.005, 0, 4.371139e-08, 0, 0.5, 0, -0.32, 0)
 
 [node name="GpsUIContainer" type="VBoxContainer" parent="." unique_id=844024309]
 anchors_preset = -1
@@ -117,3 +115,6 @@ mesh = SubResource("BoxMesh_nah7u")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="FinishLine" unique_id=1848417315]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 13)
 shape = SubResource("BoxShape3D_john7")
+
+[node name="GeneratedMap" parent="." unique_id=240152728 instance=ExtResource("8_5vw27")]
+transform = Transform3D(0.5, 0, 0, 0, 1.01, 0, 0, 0, 0.5, 0, 0, 0)

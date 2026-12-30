@@ -14,13 +14,19 @@ var REVERSE_DST_CUTOFF : float = 5.0
 var MAX_SPEED_kmh : float = 30
 var MAX_SPEED_ms : float = MAX_SPEED_kmh / 3.6
 var NAV_DEPTH : int = 6
+var dist_to_dest_threshhold : float = 0.75
+
+var SPEED_FALL_OFF_EXPONENT : float = 1.0 # Larger value => quicker cut-off	
+var MIN_SPEED_RATIO : float = 0.05 # minimum speed of MIN_SPEED_RATIO * MAX_SPEED_kmh
+
+func calc_speed_multiplier(avg_angle : float) -> float:
+	return maxf(MIN_SPEED_RATIO, pow((cos(2*avg_angle)+1)/2, SPEED_FALL_OFF_EXPONENT))
 
 var traffic_manager : Node
 var agent_car : Node3D
 var destmap_ID = 0
 var agent_ID : int = -2
 var claimed_square_in_occupancy_map : Vector2i
-var dist_to_dest_threshhold : float = 1.0
 
 var local_dest : Vector2 = Vector2.ZERO
 var time_idle : float = 0.0
@@ -104,7 +110,7 @@ func _process(_delta) -> void:
 	var angle_diff = vehicle_forward_vector.signed_angle_to(destination_vector, Vector3.UP)
 	
 	# 3.142  PI = 180 degrees
-	var adjusted_speed : float = (PI-absf(straightness_factor))/PI * MAX_SPEED_kmh
+	var adjusted_speed : float = calc_speed_multiplier(straightness_factor)*MAX_SPEED_kmh
 	agent_car.set_speed(adjusted_speed)
 	#print(	"  Straightness: ", straightness_factor, 
 	#		"\n  Max Speed: ", adjusted_speed, 
@@ -121,8 +127,10 @@ func _process(_delta) -> void:
 			_reverse()
 		elif (agent_car.linear_velocity.length() < adjusted_speed):
 			_accelerate()
+			time_idle = 0
 		else:
 			_brake()
 	else:
 		_brake()
 	
+	time_idle += _delta
